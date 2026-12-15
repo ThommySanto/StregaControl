@@ -5,6 +5,8 @@ import { getCategoryDef } from './catalog'
 import { TypeIcon } from './icons'
 
 interface ElementMarkerProps {
+  selected: boolean
+  canEdit: boolean
   element: MapElement
   mapWidth: number
   mapHeight: number
@@ -18,6 +20,8 @@ const DRAG_THRESHOLD_PX = 6
 
 export function ElementMarker({
   element,
+  canEdit,
+  selected,
   mapWidth,
   mapHeight,
   radius,
@@ -45,7 +49,7 @@ export function ElementMarker({
 
   function handlePointerMove(e: ReactPointerEvent<SVGGElement>) {
     e.preventDefault()
-    if (!dragging.current) return
+    if (!dragging.current || !canEdit) return
     e.stopPropagation()
     const dx = e.clientX - startClient.current.x
     const dy = e.clientY - startClient.current.y
@@ -76,11 +80,24 @@ export function ElementMarker({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
+      onPointerCancel={(e) => {
+        e.stopPropagation()
+        dragging.current = false
+        moved.current = false
+        setDragPos(null)
+      }}
+      role="button"
+      tabIndex={0}
+      aria-label={element.name}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(element) } }}
       className="cursor-grab active:cursor-grabbing"
       style={{ touchAction: 'none' }}
     >
-      <circle r={radius} fill={categoryDef.dot} />
+      <title>{element.name}</title>
+      <circle r={radius} fill={categoryDef.dot} stroke={selected ? '#11121B' : 'white'} strokeWidth={radius * (selected ? 0.25 : 0.12)} />
+      <circle cx={radius * 0.75} cy={-radius * 0.75} r={radius * 0.22}
+        fill={element.status === 'pronto' || element.status === 'completato' ? '#16A34A' :
+          element.status === 'annullato' ? '#DC2626' : '#F3F4F6'} stroke="#242638" strokeWidth={radius * 0.08} />
       <TypeIcon type={element.type} category={element.category} size={radius * 1.8} color="white" />
     </g>
   )

@@ -1,33 +1,104 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { supabase, isSupabaseConfigured } from '@/db/supabaseClient'
+
+export type MemberRole = 'admin' | 'organizer' | 'collaborator' | 'viewer'
+const roles: readonly string[] = ['admin', 'organizer', 'collaborator', 'viewer']
 
 interface AuthContextValue {
-  session: any
+  session: Session | null
   loading: boolean
+  role: MemberRole | null
+  roleLoading: boolean
+  roleError: boolean
   signIn: (email: string, password: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
+  requestPasswordReset: (email: string) => Promise<boolean>
+  updatePassword: (password: string) => Promise<boolean>
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const session = { user: { email: 'demo@portfolio.local' } }
-  
-  async function signIn() { return { error: null } }
-  async function signOut() {
-    // In a demo, signOut could clear local storage or just reload the page.
-    localStorage.removeItem('demo_db')
-    window.location.reload()
+  const [session, setSession] = useState<Session | null>(null)
+  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [membership, setMembership] = useState<{
+    userId: string; role: MemberRole | null; error: boolean
+  } | null>(null)
+  const userId = session?.user.id
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next)
+      setLoading(false)
+    })
+    return () => subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+    if (!userId) return
+    let cancelled = false
+    async function checkRole() {
+      try {
+        const { data, error } = await supabase.rpc('current_member_role')
+        if (cancelled) return
+        setMembership({
+          userId: userId!, error: Boolean(error),
+          role: typeof data === 'string' && roles.includes(data) ? data as MemberRole : null,
+        })
+      } catch {
+        if (!cancelled) setMembership({ userId: userId!, role: null, error: true })
+      }
+    }
+    void checkRole()
+    const onVisible = () => { if (document.visibilityState === 'visible') void checkRole() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [userId])
+
+  async function signIn(email: string, password: string) {
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      return { error: error ? 'Accesso non riuscito. Controlla le credenziali o riprova.' : null }
+    } catch { return { error: 'Connessione non disponibile. Riprova.' } }
   }
 
-  return (
-    <AuthContext.Provider value={{ session, loading: false, signIn, signOut }}>
-      {children}
-    </AuthContext.Provider>
-  )
+  async function signOut() {
+    await supabase.auth.signOut({ scope: 'local' })
+    setMembership(null)
+    setSession(null)
+  }
+
+  async function requestPasswordReset(email: string) {
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + '/reset-password',
+      })
+      return !error
+    } catch { return false }
+  }
+
+  async function updatePassword(password: string) {
+    try {
+      const { error } = await supabase.auth.updateUser({ password })
+      return !error
+    } catch { return false }
+  }
+
+  const current = membership?.userId === userId ? membership : null
+  return <AuthContext.Provider value={{
+    session, loading, role: current?.role ?? null,
+    roleLoading: Boolean(userId && !current), roleError: current?.error ?? false,
+    signIn, signOut, requestPasswordReset, updatePassword,
+  }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {
   const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth deve essere usato dentro <AuthProvider>')
+  if (!ctx) throw new Error('useAuth deve essere usato dentro AuthProvider')
   return ctx
 }

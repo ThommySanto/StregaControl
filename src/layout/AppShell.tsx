@@ -1,0 +1,74 @@
+import type { ReactNode } from 'react'
+import { NavLink } from 'react-router-dom'
+import { useAuth } from '@/auth/AuthContext'
+import { EditionProvider, useEdition } from '@/editions/EditionContext'
+
+const paths: Record<string, string> = {
+  settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M9 3h6l1 3 3 2 3 1v6l-3 1-3 2-1 3H9l-1-3-3-2-3-1V9l3-1 3-2z',
+  inventory: 'M4 5h16v15H4z M4 10h16 M9 5v15',
+  editions: 'M4 5h16v15H4z M8 3v4 M16 3v4 M4 10h16',
+  tasks: 'M4 6l2 2 4-4 M12 6h8 M4 14l2 2 4-4 M12 14h8',
+  poi: 'M12 22s7-7 7-13a7 7 0 0 0-14 0c0 6 7 13 7 13z M12 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+  history: 'M3 12a9 9 0 1 0 3-7 M3 3v6h6 M12 7v5l3 2',
+  exports: 'M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4',
+  bell: 'M5 17h14l-2-3V9a5 5 0 0 0-10 0v5z M10 20h4',
+  dashboard: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  map: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15',
+  users: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M17 4a4 4 0 0 1 0 8 M20 21v-2a4 4 0 0 0-3-4',
+}
+export function NavIcon({ name }: { name: string }) {
+  return <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d={paths[name] ?? paths.dashboard} />
+  </svg>
+}
+function ShellContent({ children }: { children: ReactNode }) {
+  const { role, session, signOut } = useAuth()
+  const { editions, edition, selectEdition } = useEdition()
+  const links = [
+    { to: '/', label: 'Dashboard', icon: 'dashboard' },
+    { to: '/mappa', label: 'Mappa', icon: 'map' },
+    { to: '/inventario', label: 'Inventario', icon: 'inventory' },
+    { to: '/edizioni', label: 'Edizioni', icon: 'editions' },
+    { to: '/checklist', label: 'Checklist', icon: 'tasks' },
+    { to: '/poi', label: 'Punti di interesse', icon: 'poi' },
+    ...(role === 'admin' || role === 'organizer' ? [
+      { to: '/esportazioni', label: 'Esportazioni', icon: 'exports' },
+      { to: '/storico', label: 'Storico', icon: 'history' },
+    ] : []),
+    { to: '/notifiche', label: 'Notifiche', icon: 'bell' },
+    { to: '/impostazioni', label: 'Impostazioni', icon: 'settings' },
+    ...(role === 'admin' ? [{ to: '/utenti', label: 'Utenti e permessi', icon: 'users' }] : []),
+  ]
+  return <div className="app-shell">
+    <aside className="app-sidebar">
+      <div className="brand"><span className="brand-mark" aria-hidden="true">✦</span>
+        <div><strong>StregaControl</strong><small>Notte delle Streghe</small></div></div>
+      <nav aria-label="Navigazione principale" className="app-nav">
+        {links.map(l => <NavLink key={l.to} to={l.to} end={l.to === '/'}
+          className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
+          <NavIcon name={l.icon} />{l.label}
+        </NavLink>)}
+      </nav>
+      <div className="sidebar-profile">
+        <span className="profile-mark">{(session?.user.email ?? '?').slice(0, 1).toUpperCase()}</span>
+        <div className="min-w-0 flex-1"><strong>{role}</strong><small className="truncate">{session?.user.email}</small></div>
+        <button onClick={signOut} className="quiet-button">Esci</button>
+      </div>
+    </aside>
+    <div className="app-main">
+      <header className="app-topbar">
+        <span className="topbar-title">StregaControl</span>
+        {edition && <label className="edition-select">Edizione
+          <select value={edition.id} onChange={e => selectEdition(e.target.value)}>
+            {editions.map(e => <option key={e.id} value={e.id}>{e.name} {e.year}</option>)}
+          </select>
+        </label>}
+      </header>
+      <div className="app-content">{children}</div>
+    </div>
+  </div>
+}
+export default function AppShell({ children }: { children: ReactNode }) {
+  return <EditionProvider><ShellContent>{children}</ShellContent></EditionProvider>
+}

@@ -32,8 +32,8 @@ export const CATEGORY_DEFS: CategoryDef[] = [
     value: 'elettrico',
     label: 'Elettrico',
     icon: '⚡',
-    color: 'bg-amber-500',
-    dot: '#f59e0b',
+    color: 'bg-orange-600',
+    dot: '#EA580C',
     types: [
       { value: 'macchina_fumo', label: 'Macchina del fumo', icon: '💨' },
       { value: 'apparecchiatura', label: 'Apparecchiatura', icon: '🔌' },
@@ -53,8 +53,8 @@ export const CATEGORY_DEFS: CategoryDef[] = [
     value: 'luci',
     label: 'Luci',
     icon: '💡',
-    color: 'bg-emerald-600',
-    dot: '#059669',
+    color: 'bg-yellow-500',
+    dot: '#EAB308',
     types: [
       { value: 'faretto', label: 'Faretto', icon: '💡' },
       { value: 'strip_led', label: 'Strip LED', icon: '〰️' },
