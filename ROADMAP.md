@@ -65,3 +65,13 @@ Calendario organizzativo, allegati e funzionalità AI.
 - [ ] Eseguire il workflow sul ramo ci/stregacontrol-check e verificare gli esiti.
 - [ ] Verificare su ambiente isolato login, inviti, autorizzazioni e concorrenza prima della pubblicazione.
 - [ ] Ottenere autorizzazione esplicita per il rilascio in produzione.
+
+## Aggiornamento database del 15 dicembre 2026
+
+- [x] Backup cifrato locale e prova di ripristino applicativo con riferimenti Auth di supporto.
+- [x] Prova locale 0006–0013 sul backup, verifica cartografia e ruoli.
+- [x] Riconciliazione 0005 e applicazione autorizzata 0006–0013 in produzione.
+- [x] Verifica RLS, privilegi anon e conteggi dopo le migrazioni.
+- [ ] Configurazione Vercel, pubblicazione frontend e collaudo con sessioni reali.
+
+Le note precedenti sono storiche. Il ripristino Auth completo e il collaudo degli inviti restano da verificare.
