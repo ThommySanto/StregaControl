@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from './AuthContext'
+import { BrandMark } from '@/ui/BrandMark'
 
 export default function LoginPage() {
   const { signIn, requestPasswordReset } = useAuth()
@@ -21,7 +22,7 @@ export default function LoginPage() {
   }
   return <main className="login-screen">
     <form onSubmit={submit} className="login-card">
-      <div className="login-brand"><span className="brand-mark" aria-hidden="true">✦</span><strong>StregaControl</strong></div>
+      <div className="login-brand"><BrandMark /><strong>StregaControl</strong></div>
       <p className="eyebrow">Notte delle Streghe · Polverigi</p>
       <h1>{reset ? 'Recupera password' : 'Accesso organizzazione'}</h1>
       <p className="muted">{reset ? 'Inserisci l’email del tuo account.' : 'Accedi allo spazio riservato.'}</p>

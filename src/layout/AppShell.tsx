@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { BrandMark } from '@/ui/BrandMark'
 import { useAuth } from '@/auth/AuthContext'
 import { EditionProvider, useEdition } from '@/editions/EditionContext'
 
@@ -25,6 +27,30 @@ export function NavIcon({ name }: { name: string }) {
 function ShellContent({ children }: { children: ReactNode }) {
   const { role, session, signOut } = useAuth()
   const { editions, edition, selectEdition } = useEdition()
+  const { pathname } = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const sidebar = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!menuOpen) return
+    closeButton.current?.focus()
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus() }
+      if (e.key === 'Tab') {
+        const items = sidebar.current?.querySelectorAll<HTMLElement>('a, button:not([disabled])')
+        if (!items?.length) return
+        const first = items[0], last = items[items.length - 1]
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      }
+    }
+    const wide = window.matchMedia('(min-width: 901px)')
+    const onResize = () => { if (wide.matches) setMenuOpen(false) }
+    window.addEventListener('keydown', onKey)
+    wide.addEventListener('change', onResize)
+    return () => { window.removeEventListener('keydown', onKey); wide.removeEventListener('change', onResize) }
+  }, [menuOpen])
   const links = [
     { to: '/', label: 'Dashboard', icon: 'dashboard' },
     { to: '/mappa', label: 'Mappa', icon: 'map' },
@@ -40,12 +66,17 @@ function ShellContent({ children }: { children: ReactNode }) {
     { to: '/impostazioni', label: 'Impostazioni', icon: 'settings' },
     ...(role === 'admin' ? [{ to: '/utenti', label: 'Utenti e permessi', icon: 'users' }] : []),
   ]
+  const currentLabel = links.find(l => l.to === pathname)?.label ?? 'StregaControl'
+  function closeMenu() { setMenuOpen(false); menuButton.current?.focus() }
   return <div className="app-shell">
-    <aside className="app-sidebar">
-      <div className="brand"><span className="brand-mark" aria-hidden="true">✦</span>
+    {menuOpen && <button className="nav-backdrop" aria-label="Chiudi navigazione" onClick={closeMenu} />}
+    <aside ref={sidebar} className={'app-sidebar' + (menuOpen ? ' is-open' : '')} aria-label="Menu principale">
+      <button ref={closeButton} className="close-nav" onClick={closeMenu}>Chiudi menu</button>
+      <div className="brand"><BrandMark />
         <div><strong>StregaControl</strong><small>Notte delle Streghe</small></div></div>
       <nav aria-label="Navigazione principale" className="app-nav">
         {links.map(l => <NavLink key={l.to} to={l.to} end={l.to === '/'}
+          onClick={() => setMenuOpen(false)}
           className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
           <NavIcon name={l.icon} />{l.label}
         </NavLink>)}
@@ -58,7 +89,13 @@ function ShellContent({ children }: { children: ReactNode }) {
     </aside>
     <div className="app-main">
       <header className="app-topbar">
-        <span className="topbar-title">StregaControl</span>
+        <div className="topbar-context">
+          <button ref={menuButton} className="menu-toggle" onClick={() => setMenuOpen(true)}
+            aria-label="Apri navigazione" aria-expanded={menuOpen}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+          <span className="topbar-title">{currentLabel}</span>
+        </div>
         {edition && <label className="edition-select">Edizione
           <select value={edition.id} onChange={e => selectEdition(e.target.value)}>
             {editions.map(e => <option key={e.id} value={e.id}>{e.name} {e.year}</option>)}
