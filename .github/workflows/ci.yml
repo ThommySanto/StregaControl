@@ -41,3 +41,18 @@ jobs:
           version: v2.stable
       - name: Test migrations and permissions on local Supabase
         run: bash scripts/ci-supabase.sh
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Navigation and responsive layout with synthetic data
+        run: node scripts/ci-browser.mjs
