@@ -5,6 +5,7 @@ on:
     branches:
       - ci/stregacontrol-check
       - ci/stregacontrol-zones
+      - ci/stregacontrol-workspace
   workflow_dispatch:
 
 permissions:

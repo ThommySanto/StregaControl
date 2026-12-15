@@ -2,7 +2,8 @@
   "git": {
     "deploymentEnabled": {
       "ci/stregacontrol-check": false,
-      "ci/stregacontrol-zones": false
+      "ci/stregacontrol-zones": false,
+      "ci/stregacontrol-workspace": false
     }
   },
   "headers": [

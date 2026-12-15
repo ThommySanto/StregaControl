@@ -4,6 +4,7 @@
 export type Category = 'allestimento' | 'elettrico' | 'audio' | 'luci'
 
 export interface Edition {
+  archived_at?: string | null
   id: string
   name: string
   year: number

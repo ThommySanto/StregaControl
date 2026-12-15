@@ -5,6 +5,7 @@ import type { Edition } from '@/types'
 interface EditionContextValue {
   edition: Edition | null
   editions: Edition[]
+  archivedEditions: Edition[]
   selectEdition: (id: string) => void
   loading: boolean
   error: boolean
@@ -33,10 +34,12 @@ export function EditionProvider({ children }: { children: ReactNode }) {
     void load()
     return () => { cancelled = true }
   }, [revision])
-  const edition = editions.find(e => e.id === selected) ?? editions[0] ?? null
+  const active = editions.filter(e => !e.archived_at)
+  const archived = editions.filter(e => e.archived_at)
+  const edition = active.find(e => e.id === selected) ?? active[0] ?? null
   return <EditionContext.Provider value={{
-    edition, editions, loading, error,
-    selectEdition: id => { if (editions.some(e => e.id === id)) setSelected(id) },
+    edition, editions: active, archivedEditions: archived, loading, error,
+    selectEdition: id => { if (active.some(e => e.id === id)) setSelected(id) },
     refresh: () => setRevision(n => n + 1),
   }}>{children}</EditionContext.Provider>
 }

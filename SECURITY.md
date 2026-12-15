@@ -74,3 +74,7 @@ Il ramo ci/stregacontrol-check e escluso dai deployment automatici Vercel tramit
 Le migrazioni 0006–0013 sono state applicate dopo prova locale su una copia del backup e riconciliazione della 0005. I conteggi dopo l'intervento erano 2 mappe, 1 edizione, 3 zone, 8 POI e 0 elementi. L'admin esistente è rimasto presente. Le tabelle pubbliche avevano RLS attiva e nessun privilegio diretto per anon. La tabella privata dei membri non era accessibile direttamente ad authenticated.
 
 Il controllo Supabase segnala le RPC SECURITY DEFINER invocabili da authenticated. Sono intenzionalmente protette da controlli del ruolo nel database o restituiscono il ruolo del solo chiamante. La protezione password compromesse risulta disattivata. MFA amministrativa non è imposta. Il collaudo completo Auth, inviti e privilegi tramite sessioni reali resta da svolgere.
+
+## Profili e inviti
+
+La migrazione 0014 conserva le basi e le edizioni esistenti. I nickname sono gestiti tramite RPC per il solo utente corrente e sono univoci senza distinzione di maiuscole. Gli inviti vengono attivati solo dal destinatario autenticato con email confermata e ruolo registrato dall'amministratore, entro sette giorni. Le modifiche dei permessi restano serializzate e registrate. L'archivio delle edizioni richiede admin o organizer ed è reversibile. Il test CI usa solo utenti sintetici.

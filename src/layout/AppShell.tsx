@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { BrandMark } from '@/ui/BrandMark'
 import { useAuth } from '@/auth/AuthContext'
 import { EditionProvider, useEdition } from '@/editions/EditionContext'
+import { useMemberNames } from '@/auth/useMemberNames'
+import { supabase } from '@/db/supabaseClient'
 
 const paths: Record<string, string> = {
   settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M9 3h6l1 3 3 2 3 1v6l-3 1-3 2-1 3H9l-1-3-3-2-3-1V9l3-1 3-2z',
@@ -26,6 +28,18 @@ export function NavIcon({ name }: { name: string }) {
 }
 function ShellContent({ children }: { children: ReactNode }) {
   const { role, session, signOut } = useAuth()
+  const names = useMemberNames()
+  const [needsNickname, setNeedsNickname] = useState(false)
+  useEffect(() => {
+    let active = true
+    async function check() {
+      const { data, error } = await supabase.rpc('my_nickname')
+      if (active) setNeedsNickname(!error && !data)
+    }
+    void check()
+    window.addEventListener('strega:nickname-updated', check)
+    return () => { active = false; window.removeEventListener('strega:nickname-updated', check) }
+  }, [session])
   const { editions, edition, selectEdition } = useEdition()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -82,8 +96,8 @@ function ShellContent({ children }: { children: ReactNode }) {
         </NavLink>)}
       </nav>
       <div className="sidebar-profile">
-        <span className="profile-mark">{(session?.user.email ?? '?').slice(0, 1).toUpperCase()}</span>
-        <div className="min-w-0 flex-1"><strong>{role}</strong><small className="truncate">{session?.user.email}</small></div>
+        <span className="profile-mark">{(names[session?.user.id ?? ''] ?? '?').slice(0, 1).toUpperCase()}</span>
+        <div className="min-w-0 flex-1"><strong>{names[session?.user.id ?? ''] ?? 'Il tuo profilo'}</strong><small>{role}</small></div>
         <button onClick={signOut} className="quiet-button">Esci</button>
       </div>
     </aside>
@@ -102,6 +116,9 @@ function ShellContent({ children }: { children: ReactNode }) {
           </select>
         </label>}
       </header>
+      {needsNickname && pathname !== '/impostazioni' && <div className="nickname-banner" role="status">
+        Imposta un nickname per farti riconoscere dagli altri membri. <NavLink to="/impostazioni">Imposta nickname</NavLink>
+      </div>}
       <div className="app-content">{children}</div>
     </div>
   </div>

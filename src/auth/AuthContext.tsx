@@ -41,7 +41,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     async function checkRole() {
       try {
-        const { data, error } = await supabase.rpc('current_member_role')
+        let { data, error } = await supabase.rpc('current_member_role')
+        if (!error && !data) {
+          const activation = await supabase.rpc('activate_my_invite')
+          if (!activation.error && activation.data === true) {
+            const refreshed = await supabase.rpc('current_member_role')
+            data = refreshed.data
+            error = refreshed.error
+          }
+        }
         if (cancelled) return
         setMembership({
           userId: userId!, error: Boolean(error),

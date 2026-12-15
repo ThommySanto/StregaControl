@@ -75,3 +75,10 @@ Calendario organizzativo, allegati e funzionalità AI.
 - [ ] Configurazione Vercel, pubblicazione frontend e collaudo con sessioni reali.
 
 Le note precedenti sono storiche. Il ripristino Auth completo e il collaudo degli inviti restano da verificare.
+
+## Aggiornamento interfaccia e gestione
+
+- Implementati selezione POI su mappa, esportazione numerata, storico leggibile e catalogo di inserimento ricercabile.
+- Implementati nickname, attivazione inviti confermati e archivio reversibile delle edizioni.
+- Le basi storiche restano disponibili. Le nuove edizioni utilizzano la base Polverigi corrente.
+- Revisione delle tipologie del catalogo rinviata alla definizione con l'organizzazione.

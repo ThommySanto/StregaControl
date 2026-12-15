@@ -1,19 +1,18 @@
 import { BaselinePanel } from './BaselinePanel'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useEdition } from './EditionContext'
 import { useAuth } from '@/auth/AuthContext'
 import { supabase } from '@/db/supabaseClient'
 import { CATEGORY_DEFS } from '@/elements/catalog'
 import type { Category } from '@/types'
+import { POLVERIGI_MAP_ID } from '@/map/zoneShapes'
 
 export default function EditionsPage() {
-  const { editions, edition, selectEdition, refresh } = useEdition()
+  const { editions, archivedEditions, edition, selectEdition, refresh } = useEdition()
   const { role } = useAuth()
   const canManage = role === 'admin' || role === 'organizer'
-  const [maps, setMaps] = useState<{ id: string; name: string }[]>([])
   const [name, setName] = useState('')
   const [year, setYear] = useState('')
-  const [mapId, setMapId] = useState('')
   const [source, setSource] = useState('')
   const [categories, setCategories] = useState<Category[]>(CATEGORY_DEFS.map(c => c.value))
   const [message, setMessage] = useState('')
@@ -21,22 +20,22 @@ export default function EditionsPage() {
   const [compare, setCompare] = useState('')
   const [comparison, setComparison] = useState<string | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-    if (canManage) void supabase.from('base_maps').select('id,name').then(({ data, error }) => {
-      if (!cancelled) {
-        if (error) setMessage('Impossibile caricare le basi cartografiche.')
-        setMaps(data ?? [])
-      }
-    })
-    return () => { cancelled = true }
-  }, [canManage])
+  async function archive(id: string, archived: boolean) {
+    if (!window.confirm(archived ? 'Eliminare questa edizione dagli elenchi attivi? Potrai ripristinarla.' : 'Ripristinare questa edizione?')) return
+    setBusy(true); setMessage('')
+    try {
+      const { error } = await supabase.rpc('set_edition_archived', { p_id: id, p_archived: archived })
+      if (error) { setMessage('Operazione non riuscita.'); return }
+      refresh(); setMessage(archived ? 'Edizione archiviata.' : 'Edizione ripristinata.')
+    } catch { setMessage('Connessione non disponibile.') }
+    finally { setBusy(false) }
+  }
 
   async function create(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMessage('')
     try {
       const { error } = await supabase.rpc('create_edition', {
-        p_name: name.trim(), p_year: Number(year), p_base_map: source ? null : mapId,
+        p_name: name.trim(), p_year: Number(year), p_base_map: source ? null : POLVERIGI_MAP_ID,
         p_source: source || null, p_categories: source ? categories : [],
       })
       if (error) { setMessage('Creazione non riuscita. Verifica anno, base e permessi.'); return }
@@ -61,20 +60,25 @@ export default function EditionsPage() {
     <div className="page-heading"><div><p className="eyebrow">Pianificazione</p><h1>Edizioni</h1></div></div>
     <section className="surface"><h2 className="section-title">Edizioni disponibili</h2>
       {editions.length ? editions.map(e => <div key={e.id} className="flex items-center justify-between gap-3 border-b border-slate-600 py-3">
-        <span>{e.name} {e.year}</span><button className="quiet-button" onClick={() => selectEdition(e.id)}>
+        <span>{e.name} {e.year}</span><div className="flex flex-wrap gap-3"><button className="quiet-button" onClick={() => selectEdition(e.id)}>
           {edition?.id === e.id ? 'Selezionata' : 'Seleziona'}</button>
+          {canManage && <button className="quiet-button" disabled={busy} onClick={() => archive(e.id, true)}>Elimina</button>}</div>
       </div>) : <p>Nessuna edizione.</p>}
     </section>
+    {canManage && archivedEditions.length > 0 && <section className="surface">
+      <h2 className="section-title">Edizioni archiviate</h2>
+      {archivedEditions.map(e => <div key={e.id} className="flex justify-between gap-3 py-2">
+        <span>{e.name} {e.year}</span><button className="quiet-button" disabled={busy} onClick={() => archive(e.id, false)}>Ripristina</button>
+      </div>)}
+    </section>}
     {canManage && <form className="surface form-stack" onSubmit={create}>
       <h2 className="section-title">Crea edizione</h2>
       <label>Nome<input required maxLength={200} value={name} onChange={e => setName(e.target.value)} /></label>
       <label>Anno<input required type="number" min={1900} max={9999} value={year} onChange={e => setYear(e.target.value)} /></label>
       <label>Copia da<select value={source} onChange={e => setSource(e.target.value)}>
-        <option value="">Nuova edizione vuota</option>{editions.map(e => <option key={e.id} value={e.id}>{e.name} {e.year}</option>)}
+        <option value="">Nuova edizione vuota</option>{editions.filter(e => e.base_map_id === POLVERIGI_MAP_ID).map(e => <option key={e.id} value={e.id}>{e.name} {e.year}</option>)}
       </select></label>
-      {!source ? <label>Base cartografica<select required value={mapId} onChange={e => setMapId(e.target.value)}>
-        <option value="">Seleziona base</option>{maps.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-      </select></label> : <fieldset><legend>Categorie da copiare</legend>{CATEGORY_DEFS.map(c =>
+      {!source ? <p className="muted">Base cartografica Polverigi con confini.</p> : <fieldset><legend>Categorie da copiare</legend>{CATEGORY_DEFS.map(c =>
         <label key={c.value} className="inline-check"><input type="checkbox" checked={categories.includes(c.value)}
           onChange={e => setCategories(prev => e.target.checked ? [...prev, c.value] : prev.filter(x => x !== c.value))} />{c.label}</label>)}</fieldset>}
       <button disabled={busy} className="primary-link">Crea edizione</button>
