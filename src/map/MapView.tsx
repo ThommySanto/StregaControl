@@ -20,6 +20,8 @@ import { ZonePlacementDialog } from './ZonePlacementDialog'
 import { POLVERIGI_MAP_ID, ZONE_SHAPES } from './zoneShapes'
 import { suggestZone } from './zoneGeometry'
 import { groupMaterials } from './materialGroups'
+import { useGps } from './useGps'
+import { CalibrationDialog } from './CalibrationDialog'
 
 interface MapViewProps {
   baseMapId: string
@@ -27,13 +29,16 @@ interface MapViewProps {
   zones: Zone[]
   editionLabel: string
   editionId: string
+  gpsEnabled: boolean
   poi: Poi[]
   canEdit: boolean
   elementsApi: UseElementsResult
 }
 
-export default function MapView({ baseMapId, svgData, zones, editionLabel, elementsApi, canEdit, poi }: MapViewProps) {
+export default function MapView({ baseMapId, svgData, zones, editionLabel, elementsApi, canEdit, poi, gpsEnabled, editionId }: MapViewProps) {
   const { role, session } = useAuth()
+  const gps = useGps(gpsEnabled, editionId)
+  const [calibrating, setCalibrating] = useState(false)
   const [params, setParams] = useSearchParams()
   const { width, height, artwork } = useMemo(() => parseBaseMapSvg(svgData), [svgData])
 
@@ -196,6 +201,18 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
             <input type="checkbox" checked={showBoundaries} onChange={e => setShowBoundaries(e.target.checked)} /> Confini
           </label>}
           <SaveStatusBadge status={saveStatus} />
+          {gpsEnabled && <div className="gps-controls">
+            <button className="map-view-shortcut" disabled={!gps.ready || gps.loading}
+              onClick={() => gps.active ? gps.stop() : gps.start()}>
+              {gps.active ? 'Disattiva GPS' : 'La mia posizione'}
+            </button>
+            {gps.mapped && <button className="map-view-shortcut"
+              onClick={() => focusPoint(gps.mapped!.x, gps.mapped!.y)}>Centra su di me</button>}
+            {role === 'admin' && <button className="map-view-shortcut" onClick={() => setCalibrating(true)}>Calibra GPS</button>}
+            <span role="status">{gps.loading ? 'Caricamento calibrazione…' :
+              !gps.ready ? 'GPS da calibrare' : gps.message ||
+              (gps.position ? !gps.mapped ? 'Fuori dall’area calibrata' : 'Precisione stimata ± ' + Math.round(gps.position.accuracy) + ' m' : '')}</span>
+          </div>}
           <button
             onClick={() => setShowFilters(true)}
             className="map-filter-toggle"
@@ -264,6 +281,12 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
           >
             {/* Livello 0: base cartografica fissa (§7, §39) */}
             <g>{artwork}</g>
+            {gps.mapped && gps.position && gps.calibration && <g pointerEvents="none" aria-label="Posizione stimata">
+              <g transform={`translate(${gps.mapped.x * width} ${gps.mapped.y * height}) matrix(${gps.mapped.dxEast * width} ${gps.mapped.dyEast * height} ${gps.mapped.dxNorth * width} ${gps.mapped.dyNorth * height} 0 0)`}>
+                <circle r={Math.min(1000, gps.position.accuracy + gps.calibration.checkError)} fill="#2563eb" fillOpacity=".18" />
+              </g>
+              <circle cx={gps.mapped.x * width} cy={gps.mapped.y * height} r={markerRadius * .8} fill="#2563eb" stroke="white" strokeWidth={markerRadius * .2} />
+            </g>}
             <g pointerEvents={placing ? 'none' : undefined}>
             {filters.filteredElements.filter(el => el.type === 'passacavi' && el.end_x != null && el.end_y != null)
               .map(el => <g key={'segment-' + el.id} role="button" tabIndex={0} aria-label={'Passacavi ' + el.name}
@@ -376,6 +399,8 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
       {notice && <div role="status" className="fixed bottom-4 right-4 z-40 rounded bg-slate-800 p-3 text-white">
         {notice} <button className="underline" onClick={() => setNotice('')}>Chiudi</button>
       </div>}
+      {gpsEnabled && calibrating && role === 'admin' && <CalibrationDialog editionId={editionId} svgData={svgData}
+        points={gps.points} onSaved={gps.setPoints} onClose={() => setCalibrating(false)} />}
       {showFilters && (
         <div className="map-filter-overlay" onClick={() => setShowFilters(false)}>
           <div

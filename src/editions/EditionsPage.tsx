@@ -14,6 +14,7 @@ export default function EditionsPage() {
   const [name, setName] = useState('')
   const [year, setYear] = useState('')
   const [source, setSource] = useState('')
+  const [model, setModel] = useState<'standard' | 'gps'>('standard')
   const [categories, setCategories] = useState<Category[]>(CATEGORY_DEFS.map(c => c.value))
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -42,7 +43,7 @@ export default function EditionsPage() {
     }
     setBusy(true)
     try {
-      const { data: id, error } = await supabase.rpc('create_edition', {
+      const { data: id, error } = await supabase.rpc(model === 'gps' ? 'create_gps_edition' : 'create_edition', {
         p_name: name.trim(), p_year: parsedYear, p_base_map: source ? null : POLVERIGI_MAP_ID,
         p_source: source || null, p_categories: source ? categories : [],
       })
@@ -52,7 +53,7 @@ export default function EditionsPage() {
           error?.code === '23503' ? 'La base cartografica richiesta non è disponibile. Contatta un amministratore.' :
           'Creazione non riuscita. Riprova o contatta un amministratore.'); return
       }
-      setName(''); setYear(''); setSource(''); selectEdition(id as string); refresh(); setMessage('Edizione creata e selezionata.')
+      setName(''); setYear(''); setSource(''); setModel('standard'); selectEdition(id as string); refresh(); setMessage('Edizione creata e selezionata.')
     } catch { setMessage('Connessione non disponibile.') }
     finally { setBusy(false) }
   }
@@ -88,6 +89,10 @@ export default function EditionsPage() {
       <h2 className="section-title">Crea edizione</h2>
       <label>Nome<input required maxLength={200} value={name} onChange={e => setName(e.target.value)} /></label>
       <label>Anno<input required type="number" min={1900} max={9999} value={year} onChange={e => setYear(e.target.value)} /></label>
+      <label>Modello<select value={model} onChange={e => setModel(e.target.value as 'standard' | 'gps')}>
+        <option value="standard">Standard</option><option value="gps">Con GPS (sperimentale)</option>
+      </select></label>
+      {model === 'gps' && <p className="muted">Attiva la posizione su questa edizione dopo la calibrazione della mappa da parte di un amministratore.</p>}
       <label>Copia da<select value={source} onChange={e => setSource(e.target.value)}>
         <option value="">Nuova edizione vuota</option>{editions.filter(e => e.base_map_id === POLVERIGI_MAP_ID).map(e => <option key={e.id} value={e.id}>{e.name} {e.year}</option>)}
       </select></label>
