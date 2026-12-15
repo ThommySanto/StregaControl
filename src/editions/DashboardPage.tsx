@@ -51,19 +51,19 @@ export default function DashboardPage() {
       <section className="surface"><p className="eyebrow">Edizione selezionata</p>
         <h2 className="text-xl font-semibold">{edition.name} {edition.year}</h2></section>
       {elementsLoading ? <p role="status">Caricamento inventario…</p> : loadError ? <p role="alert">{loadError}</p> : <>
-        <section><h2 className="section-title">Risorse per categoria</h2>
+        <section><h2 className="section-title">Quantità per categoria</h2>
           <div className="stat-grid">{CATEGORY_DEFS.map(c => <Link key={c.value} to={'/inventario?categoria=' + c.value} className="surface">
             <span className="category-dot" style={{ background: c.dot }} />
             <p className="muted">{c.label}</p>
-            <strong className="stat-number">{elements.filter(el => el.category === c.value).length}</strong>
+            <strong className="stat-number">{elements.filter(el => el.category === c.value).reduce((sum, el) => sum + (el.quantity ?? 1), 0)}</strong>
           </Link>)}</div>
         </section>
-        <section className="surface"><h2 className="section-title">Distribuzione per zona</h2>
+        <section className="surface"><h2 className="section-title">Quantità per zona</h2>
           {zoneError ? <p role="alert">Impossibile caricare le zone.</p> : zones.length === 0 ? <p>Nessuna zona disponibile.</p> :
             zones.map(z => {
-              const count = elements.filter(el => el.zone_id === z.id).length
+              const count = elements.filter(el => el.zone_id === z.id).reduce((sum, el) => sum + (el.quantity ?? 1), 0)
               return <div key={z.id} className="zone-row"><span>{z.name}</span>
-                <div className="bar-track"><div style={{ width: (elements.length ? count / elements.length * 100 : 0) + '%' }} /></div>
+                <div className="bar-track"><div style={{ width: (elements.length ? count / elements.reduce((sum, el) => sum + (el.quantity ?? 1), 0) * 100 : 0) + '%' }} /></div>
                 <strong>{count}</strong></div>
             })}
         </section>
