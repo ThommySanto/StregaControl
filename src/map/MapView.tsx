@@ -16,6 +16,7 @@ import { getTypeDef } from '@/elements/catalog'
 import { useFilters } from '@/filters/useFilters'
 import { FilterPanel } from '@/filters/FilterPanel'
 import { SearchBar } from '@/search/SearchBar'
+import { ZonePlacementDialog } from './ZonePlacementDialog'
 
 interface MapViewProps {
   svgData: string
@@ -98,6 +99,10 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
   // placing = in attesa di un tap sulla mappa per posizionarlo.
   const [showPicker, setShowPicker] = useState(false)
   const [placing, setPlacing] = useState<PendingPlacement | null>(null)
+  const placementStart = useRef<{ x: number; y: number } | null>(null)
+  const [pendingZone, setPendingZone] = useState<{
+    x: number; y: number; placement?: PendingPlacement; element?: MapElement
+  } | null>(null)
   const [selected, setSelected] = useState<MapElement | null>(null)
   useEffect(() => {
     const id = params.get('elemento')
@@ -109,41 +114,36 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
 
   // Alla creazione assegniamo automaticamente la zona piu' vicina al punto
   // toccato (§18, §22): resta comunque modificabile a mano nella scheda.
-  function nearestZoneId(x: number, y: number): string | null {
-    if (zones.length === 0) return null
-    let best = zones[0]
-    let bestDist = Infinity
-    for (const zone of zones) {
-      const d = Math.hypot(zone.center_x - x, zone.center_y - y)
-      if (d < bestDist) {
-        bestDist = d
-        best = zone
-      }
-    }
-    return best.id
-  }
-
   function handleMapPointerUp(e: ReactPointerEvent<SVGSVGElement>) {
     handlePointerUp(e)
     if (!placing) return
+    const start = placementStart.current
+    placementStart.current = null
+    if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) return
     const { x, y } = clientToNormalized(e.clientX, e.clientY)
-    const typeDef = getTypeDef(placing.category, placing.type)
-    void createElement({
-      category: placing.category,
-      type: placing.type,
-      name: typeDef?.label ?? placing.type,
-      notes: null,
-      x,
-      y,
-      zone_id: nearestZoneId(x, y),
-      quantity: null,
-    })
+    setPendingZone({ x, y, placement: placing })
     setPlacing(null)
   }
 
+  async function confirmZone(zoneId: string | null) {
+    if (!pendingZone) return false
+    const { x, y, element, placement } = pendingZone
+    let saved = false
+    if (element) saved = await updateElement(element.id, { x, y, zone_id: zoneId })
+    else if (placement) {
+      const typeDef = getTypeDef(placement.category, placement.type)
+      saved = Boolean(await createElement({
+        ...placement, name: typeDef?.label ?? placement.type, notes: null,
+        x, y, zone_id: zoneId, quantity: null,
+      }))
+    }
+    if (saved) setPendingZone(null)
+    return saved
+  }
+
   return (
-    <div className="flex h-full flex-col text-gray-900">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-2">
+    <div className="map-screen">
+      <header className="map-toolbar">
         <div>
           <Link to="/" className="block text-xs text-gray-400 hover:underline">
             ← Dashboard
@@ -151,8 +151,14 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
           <h1 className="text-sm font-semibold">{editionLabel}</h1>
         </div>
 
-        <div className="flex flex-1 items-center gap-2 sm:max-w-xs">
+        <div className="map-search-wrap">
           <SearchBar query={filters.query} onChange={filters.setQuery} />
+          {filters.query.trim() && <div className="map-search-results" aria-label="Risultati ricerca">
+            {filters.filteredElements.length ? filters.filteredElements.slice(0, 8).map(el =>
+              <button key={el.id} onClick={() => { setSelected(el); focusPoint(el.x, el.y); filters.setQuery('') }}>
+                {el.name} <small>{el.category}</small>
+              </button>) : <p>Nessun elemento trovato</p>}
+          </div>}
         </div>
 
         <div className="flex items-center gap-2">
@@ -166,7 +172,7 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
           <SaveStatusBadge status={saveStatus} />
           <button
             onClick={() => setShowFilters(true)}
-            className="rounded-full border border-gray-300 px-3 py-1 text-xs font-medium hover:bg-gray-50 sm:hidden"
+            className="map-filter-toggle"
           >
             Filtri
           </button>
@@ -194,7 +200,7 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
       <div className="relative flex flex-1 overflow-hidden">
         {/* Sidebar filtri: sempre visibile da tablet in su (§32); su mobile
             e' un pannello a comparsa (§33), aperto dal pulsante "Filtri". */}
-        {filtersVisible && <aside className="hidden w-56 shrink-0 overflow-y-auto border-r border-gray-200 bg-white p-3 sm:block">
+        {filtersVisible && <aside className="map-filters">
           <FilterPanel zones={zones} filters={filters} />
         </aside>}
 
@@ -217,10 +223,13 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
               userSelect: 'none',
               WebkitUserSelect: 'none',
             }}
-            onPointerDown={handlePointerDown}
+            onPointerDown={e => {
+              if (placing) placementStart.current = { x: e.clientX, y: e.clientY }
+              handlePointerDown(e)
+            }}
             onPointerMove={handlePointerMove}
             onPointerUp={handleMapPointerUp}
-            onPointerCancel={handlePointerUp}
+            onPointerCancel={e => { placementStart.current = null; handlePointerUp(e) }}
             onWheel={handleWheel}
           >
             {/* Livello 0: base cartografica fissa (§7, §39) */}
@@ -257,19 +266,22 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
                 radius={markerRadius}
                 clientToNormalized={clientToNormalized}
                 onOpen={setSelected}
-                onMoved={(id, x, y) => updateElement(id, { x, y })}
+                onMoved={(id, x, y) => {
+                  const element = elements.find(el => el.id === id)
+                  if (element) setPendingZone({ x, y, element })
+                }}
               />
             })}
           </svg>
 
-          <div className="absolute left-3 top-3 flex flex-wrap gap-2">
-            <button className="hidden rounded bg-white px-3 py-2 text-sm shadow sm:block" onClick={() => setFiltersVisible(v => !v)}>
+          <div className="map-controls">
+            <button className="map-desktop-control" onClick={() => setFiltersVisible(v => !v)}>
               {filtersVisible ? 'Nascondi filtri' : 'Mostra filtri'}
             </button>
-            <button className="rounded bg-white px-3 py-2 text-sm shadow" onClick={toggleFullscreen}>
+            <button onClick={toggleFullscreen}>
               {fullscreen ? 'Esci da schermo intero' : 'Schermo intero'}
             </button>
-            <span className="rounded bg-white px-3 py-2 text-sm shadow">Zoom {Math.round(100 / zoomRatio)}%</span>
+            <span>Zoom {Math.round(100 / zoomRatio)}%</span>
           </div>
           <div className="absolute bottom-4 right-4 flex flex-col overflow-hidden rounded-lg border border-gray-300 bg-white shadow-sm">
             <button
@@ -305,9 +317,9 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
         {notice} <button className="underline" onClick={() => setNotice('')}>Chiudi</button>
       </div>}
       {showFilters && (
-        <div className="fixed inset-0 z-30 flex items-end bg-black/30 sm:hidden" onClick={() => setShowFilters(false)}>
+        <div className="map-filter-overlay" onClick={() => setShowFilters(false)}>
           <div
-            className="max-h-[80vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl"
+            className="map-filter-sheet"
             onClick={(e) => e.stopPropagation()}
           >
             <FilterPanel zones={zones} filters={filters} onClose={() => setShowFilters(false)} />
@@ -326,6 +338,11 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
           onCancelPlacing={() => setPlacing(null)}
         />
       )}
+
+      {pendingZone && <ZonePlacementDialog
+        name={pendingZone.element?.name ?? getTypeDef(pendingZone.placement!.category, pendingZone.placement!.type)?.label ?? 'Elemento'}
+        zones={zones} initialZoneId={pendingZone.element?.zone_id ?? null}
+        onCancel={() => setPendingZone(null)} onConfirm={confirmZone} />}
 
       {selected && (
         <ElementDetailsPanel
