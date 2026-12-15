@@ -6,7 +6,7 @@ La creazione mostra l'esito accanto al modulo, controlla il nome e l'anno e sele
 
 ## Password temporanee
 
-Il comando amministrativo genera una password casuale di 24 byte e la mostra una sola volta all'amministratore. Va comunicata al destinatario tramite un canale privato. Il valore fisso "Admin" è stato escluso per evitare credenziali prevedibili condivise.
+Il comando amministrativo genera una password casuale di 12 caratteri, composta da lettere maiuscole e numeri non ambigui e la mostra una sola volta all'amministratore. Va comunicata al destinatario tramite un canale privato. Il valore fisso "Admin" è stato escluso per evitare credenziali prevedibili condivise.
 
 La migrazione 0016 blocca l'accesso applicativo delle sessioni precedenti e delle sessioni temporanee. Il destinatario deve cambiare password entro 24 ore e accedere nuovamente. Le operazioni sono registrate senza password. Un'interruzione durante il ripristino può lasciare l'account bloccato. Dopo due minuti un amministratore può ripetere la procedura.
 

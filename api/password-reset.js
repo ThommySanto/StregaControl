@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { generateTemporaryPassword } from '../server/temporary-password.js'
 import { createClient } from '@supabase/supabase-js'
 
 // The service key stays on the server. No passwords or tokens are logged.
@@ -35,7 +35,7 @@ export default async function handler(req, res) {
         p_actor: identity.user.id, p_target: body.target,
       })
       if (beginError || !generation) return res.status(409).json({ error: 'Ripristino non disponibile. Riprova tra due minuti.' })
-      const temporary = 'Aa1!' + randomBytes(24).toString('base64url')
+      const temporary = generateTemporaryPassword()
       const { error: updateError } = await admin.auth.admin.updateUserById(body.target, { password: temporary })
       if (updateError) return res.status(503).json({ error: 'Ripristino incompleto. Ripeti la procedura tra due minuti.' })
       const { data: ready, error: readyError } = await admin.rpc('password_reset_ready', {
