@@ -3,6 +3,8 @@ import { useEdition } from '@/editions/EditionContext'
 import { useAuth } from '@/auth/AuthContext'
 import { supabase } from '@/db/supabaseClient'
 import type { Poi, Zone } from '@/types'
+import { MapPositionPicker } from '@/map/MapPositionPicker'
+import { suggestZone } from '@/map/zoneGeometry'
 
 const kinds: Record<string,string> = {
   pin: 'Punto', ingressi: 'Ingressi', informazioni: 'Informazioni', servizi: 'Servizi',
@@ -20,8 +22,8 @@ export default function PoiPage() {
   const [description, setDescription] = useState('')
   const [hours, setHours] = useState('')
   const [zone, setZone] = useState('')
-  const [x, setX] = useState('')
-  const [y, setY] = useState('')
+  const [point, setPoint] = useState<{ x: number; y: number } | null>(null)
+  const [svg, setSvg] = useState('')
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(true)
   const [revision, setRevision] = useState(0)
@@ -36,6 +38,13 @@ export default function PoiPage() {
       if (p.error || z.error) setMessage('Impossibile caricare i punti di interesse.')
       setItems((p.data ?? []) as Poi[]); setZones((z.data ?? []) as Zone[]); setLoading(false)
     })
+    if (edition) void supabase.from('base_maps').select('svg_data').eq('id', edition.base_map_id).single()
+      .then(({ data, error }) => {
+        if (!cancelled) {
+          setSvg(data?.svg_data ?? '')
+          if (error) setMessage('Mappa non disponibile.')
+        }
+      })
     return () => { cancelled = true }
   }, [edition, revision])
   function edit(item: Poi | 'new') {
@@ -43,17 +52,14 @@ export default function PoiPage() {
     const p = item === 'new' ? null : item
     setName(p?.name ?? ''); setIcon(p?.icon ?? 'pin'); setDescription(p?.description ?? '')
     setHours(p?.opening_hours ?? ''); setZone(p?.zone_id ?? '')
-    setX(p ? String(p.x) : ''); setY(p ? String(p.y) : '')
+    setPoint(p ? { x: p.x, y: p.y } : null)
   }
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!edition || !editing) return
-    const px = Number(x), py = Number(y)
-    if (!x || !y || !Number.isFinite(px) || !Number.isFinite(py) || px < 0 || px > 1 || py < 0 || py > 1) {
-      setMessage('Le coordinate devono essere comprese tra 0 e 1.'); return
-    }
+    if (!point) { setMessage('Seleziona una posizione sulla mappa.'); return }
     const patch = { name: name.trim(), icon, description: description.trim() || null,
-      opening_hours: hours.trim() || null, zone_id: zone || null, x: px, y: py }
+      opening_hours: hours.trim() || null, zone_id: zone || null, x: point.x, y: point.y }
     const res = editing === 'new'
       ? await supabase.from('poi').insert({ ...patch, edition_id: edition.id }).select('id').single()
       : await supabase.from('poi').update(patch).eq('id', editing.id).eq('edition_id', edition.id)
@@ -80,9 +86,14 @@ export default function PoiPage() {
         {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
       <label>Descrizione<textarea maxLength={5000} value={description} onChange={e => setDescription(e.target.value)} /></label>
       <label>Orari<input maxLength={500} value={hours} onChange={e => setHours(e.target.value)} /></label>
-      <div className="flex gap-3"><label>X<input required type="number" step="any" min="0" max="1" value={x} onChange={e => setX(e.target.value)} /></label>
-        <label>Y<input required type="number" step="any" min="0" max="1" value={y} onChange={e => setY(e.target.value)} /></label></div>
-      <div className="flex gap-3"><button className="primary-link">Salva</button>
+      {svg ? <MapPositionPicker key={edition?.base_map_id} svg={svg} point={point} onChange={p => {
+        setPoint(p)
+        const suggestion = suggestZone(edition?.base_map_id ?? '', p.x, p.y)
+        if (suggestion.kind === 'zone') setZone(zones.find(z => z.name.toLowerCase() === suggestion.name.toLowerCase())?.id ?? '')
+        else if (suggestion.kind === 'outside') setZone('')
+        else if (suggestion.kind === 'boundary') setMessage('Punto vicino al confine. Verifica la zona selezionata.')
+      }} /> : <p role="status">Caricamento della mappa.</p>}
+      <div className="flex gap-3"><button className="primary-link" disabled={!point}>Salva</button>
         <button type="button" className="quiet-button" onClick={() => setEditing(null)}>Annulla</button></div>
     </form>}
     {loading ? <p>Caricamento…</p> : items.length ? items.map(p => <article key={p.id} className="surface">

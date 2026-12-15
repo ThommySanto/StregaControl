@@ -6,6 +6,7 @@ import { CATEGORY_DEFS } from '@/elements/catalog'
 import { supabase } from '@/db/supabaseClient'
 import { useEffect, useState } from 'react'
 import type { Zone } from '@/types'
+import { ACTION_LABELS } from '@/organization/historyLabels'
 
 export default function DashboardPage() {
   const { edition, loading, error } = useEdition()
@@ -73,7 +74,7 @@ export default function DashboardPage() {
         </section>
         {(role === 'admin' || role === 'organizer') && <section className="surface">
           <h2 className="section-title">Ultime modifiche</h2>
-          {recent.length ? <ul>{recent.map(h => <li key={h.id}>{h.action} · {h.element_name ?? 'Risorsa'} · {new Date(h.created_at).toLocaleString('it-IT')}</li>)}</ul> :
+          {recent.length ? <ul>{recent.map(h => <li key={h.id}>{ACTION_LABELS[h.action] ?? 'Operazione'} · {h.element_name ?? 'Risorsa'} · {new Date(h.created_at).toLocaleString('it-IT')}</li>)}</ul> :
             <p>Nessuna modifica recente.</p>}
           <Link to="/storico" className="quiet-button">Apri storico</Link>
         </section>}

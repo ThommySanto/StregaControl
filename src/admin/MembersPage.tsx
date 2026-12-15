@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth, type MemberRole } from '@/auth/AuthContext'
 import { supabase } from '@/db/supabaseClient'
+import { useMemberNames } from '@/auth/useMemberNames'
+import { ACTION_LABELS } from '@/organization/historyLabels'
 
 const roles: MemberRole[] = ['viewer', 'collaborator', 'organizer', 'admin']
 interface Member { user_id: string; email: string; role: MemberRole; status: 'active' | 'pending' | 'awaiting_activation' }
@@ -14,13 +16,15 @@ function RoleSelect({ value, onChange }: { value: MemberRole; onChange: (role: M
   </select>
 }
 
-function MemberRow({ member, busy, onChange }: {
+function MemberRow({ member, nickname, busy, onChange }: {
+  nickname?: string
   member: Member; busy: boolean; onChange: (id: string, role: MemberRole | null) => void
 }) {
   const [role, setRole] = useState(member.role)
   return <li className="flex flex-wrap items-center gap-3 border-b py-3">
     <div className="min-w-0 flex-1">
-      <p className="break-all font-medium">{member.email}</p>
+      <p className="break-all font-medium">{nickname ?? 'Membro senza nickname'}</p>
+      <details className="text-sm"><summary>Identità account</summary>{member.email}</details>
       <p className="text-sm">{member.status === 'active' ? 'Attivo' :
         member.status === 'pending' ? 'Invito in attesa' : 'Da attivare'}</p>
     </div>
@@ -41,6 +45,7 @@ function MemberRow({ member, busy, onChange }: {
 
 export default function MembersPage() {
   const { role, session } = useAuth()
+  const names = useMemberNames()
   const [members, setMembers] = useState<Member[]>([])
   const [history, setHistory] = useState<Audit[]>([])
   const [loading, setLoading] = useState(true)
@@ -97,7 +102,8 @@ export default function MembersPage() {
   }
 
   if (role !== 'admin') return <main className="p-6">Accesso non autorizzato.</main>
-  const visible = members.filter(m => m.email.toLowerCase().includes(query.toLowerCase()) && (filter === 'all' || m.role === filter))
+  const visible = members.filter(m => (m.email.toLowerCase().includes(query.toLowerCase()) ||
+    (names[m.user_id] ?? '').toLowerCase().includes(query.toLowerCase())) && (filter === 'all' || m.role === filter))
   return <main className="page-content">
     <Link to="/" className="underline">Dashboard</Link>
     <h1 className="text-2xl font-semibold">Utenti e permessi</h1>
@@ -112,17 +118,17 @@ export default function MembersPage() {
     </form>
     {message && <p role="status">{message}</p>}
     <div className="flex flex-wrap gap-2">
-      <input aria-label="Cerca membri" placeholder="Cerca email" value={query} onChange={e => setQuery(e.target.value)} className="rounded border p-2" />
+      <input aria-label="Cerca membri" placeholder="Cerca nickname o email" value={query} onChange={e => setQuery(e.target.value)} className="rounded border p-2" />
       <select aria-label="Filtra per ruolo" value={filter} onChange={e => setFilter(e.target.value)} className="rounded border p-2">
         <option value="all">Tutti i ruoli</option>{roles.map(r => <option key={r}>{r}</option>)}
       </select>
     </div>
     {loading ? <p>Caricamento…</p> : visible.length === 0 ? <p>Nessun membro trovato.</p> :
-      <ul>{visible.map(m => <MemberRow key={m.user_id + ':' + m.role} member={m} busy={busy} onChange={change} />)}</ul>}
+      <ul>{visible.map(m => <MemberRow key={m.user_id + ':' + m.role} member={m} nickname={names[m.user_id]} busy={busy} onChange={change} />)}</ul>}
     <h2 className="text-lg font-semibold">Storico amministrativo</h2>
     <ul className="space-y-2 text-sm">{history.map((h, i) => <li key={i} className="rounded border p-2">
-      {new Date(h.created_at).toLocaleString('it-IT')} · {h.action} · {h.old_role ?? '—'} → {h.new_role ?? '—'}
-      <div className="break-all">Autore {h.actor_id} · Destinatario {h.target_id}</div>
+      {new Date(h.created_at).toLocaleString('it-IT')} · {ACTION_LABELS[h.action] ?? 'Operazione'} · {h.old_role ?? '-'} → {h.new_role ?? '-'}
+      <div>Autore {names[h.actor_id] ?? 'Membro senza nickname'} · Destinatario {names[h.target_id] ?? 'Membro senza nickname'}</div>
     </li>)}</ul>
   </main>
 }

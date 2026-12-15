@@ -10,7 +10,7 @@ end $$;
 create temporary table fixture (admin uuid, organizer uuid, collaborator uuid, viewer uuid, outsider uuid,
   edition uuid, zone uuid, element uuid, map uuid);
 insert into fixture values (gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),
-  gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+  gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'9de2afd3-84d7-4ffd-83fb-f172b584a4d0');
 grant select on fixture to anon, authenticated;
 insert into auth.users(id,email,email_confirmed_at,is_anonymous)
 select u.id,u.id::text || '@example.invalid',now(),false from fixture f
@@ -39,7 +39,12 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub',(select outsider::text from fixture),true);
 select pg_temp.assert_true((select count(*)=0 from public.elements),'non-member cannot read');
 select pg_temp.expect_denied('select public.admin_change_member((select admin from fixture),null)');
+select pg_temp.expect_denied('select public.set_my_nickname(''outsider'')');
+select pg_temp.assert_true(not public.activate_my_invite(),'outsider cannot activate without invite');
 select set_config('request.jwt.claim.sub',(select viewer::text from fixture),true);
+select public.set_my_nickname('Viewer Test');
+select pg_temp.assert_true(public.my_nickname()='Viewer Test','nickname saved');
+select pg_temp.expect_denied('select public.set_edition_archived((select edition from fixture),true)');
 select pg_temp.assert_true((select count(*)=1 from public.elements where id=(select element from fixture)),'viewer reads');
 with changed as (update public.elements set name='Blocked' where id=(select element from fixture) returning id)
 select pg_temp.assert_true((select count(*)=0 from changed),'viewer cannot write');
@@ -49,9 +54,22 @@ select pg_temp.assert_true((select count(*)=1 from changed),'collaborator edits 
 select pg_temp.expect_denied('select public.admin_change_member((select admin from fixture),null)');
 select pg_temp.expect_denied('update public.elements set x=2 where id=(select element from fixture)');
 select set_config('request.jwt.claim.sub',(select admin::text from fixture),true);
+select public.set_edition_archived((select edition from fixture),true);
+select pg_temp.assert_true((select archived_at is not null from public.editions where id=(select edition from fixture)),'edition archived');
+select public.set_edition_archived((select edition from fixture),false);
 select pg_temp.expect_denied('select public.admin_change_member((select admin from fixture),null)');
 select public.admin_change_member((select collaborator from fixture),null);
 select set_config('request.jwt.claim.sub',(select collaborator::text from fixture),true);
 select pg_temp.assert_true((select count(*)=0 from public.elements),'revocation affects next request');
 reset role;
+insert into stregacontrol_private.member_invites(user_id,requested_role)
+select outsider,'viewer' from fixture;
+set local role authenticated;
+select set_config('request.jwt.claim.sub',(select outsider::text from fixture),true);
+select pg_temp.assert_true(public.activate_my_invite(),'confirmed invite activates');
+select pg_temp.assert_true(public.current_member_role()='viewer','invited role is preserved');
+select pg_temp.expect_denied('select public.admin_change_member((select outsider from fixture),''admin'')');
+reset role;
+select pg_temp.assert_true(exists(select 1 from stregacontrol_private.member_audit
+  where target_id=(select outsider from fixture) and action='activate_invite'),'activation audited');
 rollback;

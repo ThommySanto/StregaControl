@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useEdition } from '@/editions/EditionContext'
 import { useAuth } from '@/auth/AuthContext'
+import { useMemberNames } from '@/auth/useMemberNames'
 import { supabase } from '@/db/supabaseClient'
 import type { Zone } from '@/types'
 
@@ -9,6 +10,7 @@ interface Task { id: string; title: string; notes: string | null; zone_id: strin
 export default function TasksPage() {
   const { edition } = useEdition()
   const { role, session } = useAuth()
+  const names = useMemberNames()
   const manage = role === 'admin' || role === 'organizer'
   const [tasks,setTasks] = useState<Task[]>([])
   const [zones,setZones] = useState<Zone[]>([])
@@ -79,7 +81,7 @@ export default function TasksPage() {
       <label>Zona<select value={zone} onChange={e => setZone(e.target.value)}><option value="">Nessuna</option>
         {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
       <label>Responsabile<select value={assignee} onChange={e => setAssignee(e.target.value)}><option value="">Nessuno</option>
-        {members.map(m => <option key={m.user_id} value={m.user_id}>{m.email}</option>)}</select></label>
+        {members.map(m => <option key={m.user_id} value={m.user_id}>{names[m.user_id] ?? 'Membro senza nickname'}</option>)}</select></label>
       <label>Scadenza<input type="date" value={due} onChange={e => setDue(e.target.value)} /></label>
       <label>Note<textarea maxLength={5000} value={notes} onChange={e => setNotes(e.target.value)} /></label>
       <div className="flex gap-3"><button className="primary-link">{editing ? 'Salva attività' : 'Aggiungi attività'}</button>

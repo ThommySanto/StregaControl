@@ -1,6 +1,7 @@
 import { ElementComments } from '@/organization/ElementComments'
 import { useEffect } from 'react'
 import { useAuth } from '@/auth/AuthContext'
+import { useMemberNames } from '@/auth/useMemberNames'
 import { supabase } from '@/db/supabaseClient'
 import { STATUS_LABELS, type OrganizationStatus } from '@/types'
 import { useState } from 'react'
@@ -30,6 +31,7 @@ export function ElementDetailsPanel({
   onDuplicate,
 }: ElementDetailsPanelProps) {
   const { role } = useAuth()
+  const names = useMemberNames()
   const canAssign = role === 'admin' || role === 'organizer'
   const [status, setStatus] = useState(element.status ?? 'da_valutare')
   const [assignee, setAssignee] = useState(element.assigned_to ?? '')
@@ -76,7 +78,7 @@ export function ElementDetailsPanel({
   const zoneName = zones.find((z) => z.id === element.zone_id)?.name ?? '—'
 
   return (
-    <div className="fixed max-h-[85dvh] overflow-y-auto text-gray-900 inset-x-0 bottom-0 z-30 rounded-t-2xl border-t border-gray-200 bg-white p-4 shadow-xl sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-80 sm:rounded-2xl sm:border">
+    <div className="element-details-panel fixed max-h-[85dvh] overflow-y-auto text-gray-900 inset-x-0 bottom-0 z-30 rounded-t-2xl border-t border-gray-200 bg-white p-4 shadow-xl sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-80 sm:rounded-2xl sm:border">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-xl">{typeDef?.icon ?? categoryDef.icon}</span>
@@ -156,7 +158,7 @@ export function ElementDetailsPanel({
         <label className="text-xs font-medium text-gray-600">Responsabile</label>
         {editing ? <select aria-label="Responsabile" value={assignee} onChange={e => setAssignee(e.target.value)}
           className="block w-full rounded border p-1 text-sm">
-          <option value="">Nessuno</option>{members.map(m => <option key={m.user_id} value={m.user_id}>{m.email}</option>)}
+          <option value="">Nessuno</option>{members.map(m => <option key={m.user_id} value={m.user_id}>{names[m.user_id] ?? 'Membro senza nickname'}</option>)}
         </select> : <p className="text-sm">{element.assigned_to ? 'Assegnato' : 'Nessuno'}</p>}
         {memberError && editing && <p role="alert" className="text-red-700">Elenco responsabili non disponibile.</p>}
       </div>}

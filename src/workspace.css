@@ -1,0 +1,139 @@
+.nickname-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 24px;
+  background: #30254c;
+  border-bottom: 1px solid #6d50a0;
+  color: #ede9fe;
+  font-size: 14px;
+}
+.nickname-banner a { color: #ddd6fe; text-decoration: underline; font-weight: 600; }
+.position-picker { display: grid; gap: 10px; min-width: 0; }
+.position-picker-map {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #45475d;
+  border-radius: 12px;
+  background: #e5e7eb;
+}
+.position-picker-map > svg {
+  display: block;
+  width: 100%;
+  height: clamp(220px, 42vh, 480px);
+  touch-action: none;
+  cursor: crosshair;
+}
+.picker-controls {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.picker-controls button, .picker-tabs button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #45475d;
+  border-radius: 8px;
+  background: #242638;
+  color: #f3f4f6;
+}
+.element-picker-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(660px, calc(100% - 24px));
+  max-height: min(80dvh, 700px);
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid #45475d;
+  border-radius: 16px;
+  background: #1b1d2b;
+  color: #f3f4f6;
+  box-shadow: 0 16px 48px #0006;
+}
+.element-picker-dialog::backdrop { background: #0009; }
+.element-picker-head, .placement-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.element-picker-head h2 { font-size: 24px; font-weight: 700; }
+.element-picker-dialog > * + * { margin-top: 14px; }
+.picker-search { display: grid; gap: 6px; font-size: 14px; }
+.picker-search input {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #45475d;
+  border-radius: 8px;
+  background: #242638;
+  color: #f3f4f6;
+}
+.picker-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.picker-tabs button[aria-pressed=true] { background: #5b35a4; border-color: #c4b5fd; }
+.picker-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 8px;
+}
+.picker-items > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 62px;
+  padding: 10px;
+  text-align: left;
+  border: 1px solid #45475d;
+  border-radius: 10px;
+  background: #242638;
+}
+.picker-items > button:hover { border-color: #c4b5fd; background: #30254c; }
+.picker-items strong, .picker-items small, .placement-hint small { display: block; }
+.picker-items small, .placement-hint small { color: #a1a1b5; font-size: 12px; }
+.picker-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0; color: white; }
+.placement-hint { padding: 8px 12px; border-radius: 10px; background: #30254c; }
+.history-entry details { margin-top: 10px; }
+.history-entry summary { cursor: pointer; color: #c4b5fd; }
+.history-entry ul { padding: 8px 0 0 18px; list-style: disc; overflow-wrap: anywhere; }
+.print-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; }
+.print-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.print-legend i { width: 12px; height: 12px; border-radius: 50%; }
+.element-details-panel {
+  background: #1b1d2b;
+  color: #f3f4f6;
+  border-color: #45475d;
+}
+.element-details-panel :is(input:not([type=checkbox]), select, textarea) {
+  background: #242638;
+  color: #f3f4f6;
+  border-color: #45475d;
+}
+.element-details-panel :is(.text-gray-500, .text-gray-600, .text-gray-700) { color: #a1a1b5; }
+:where(button, a, input, select, textarea):focus-visible { outline: 2px solid #c4b5fd; outline-offset: 3px; }
+@media print {
+  .nickname-banner { display: none !important; }
+  .print-sheet svg, .print-legend { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-sheet h2 { font-weight: 700; margin: 12px 0 6px; }
+}
+@media (max-width: 600px) {
+  .nickname-banner { padding: 10px 14px; }
+  .element-picker-dialog {
+    inset: auto 0 0;
+    margin: 0 auto;
+    width: 100%;
+    max-height: 85dvh;
+    border-radius: 16px 16px 0 0;
+    padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .picker-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .picker-items > button { gap: 6px; padding: 8px; overflow-wrap: anywhere; }
+  .picker-controls button, .picker-tabs button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
