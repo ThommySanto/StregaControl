@@ -137,3 +137,33 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+.material-group-list, .segment-instruction {
+  position: absolute;
+  z-index: 20;
+  background: #1b1d2b;
+  color: #f3f4f6;
+  border: 1px solid #45475d;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 8px 25px #0005;
+}
+.material-group-list {
+  bottom: 70px;
+  left: 12px;
+  width: min(320px, calc(100% - 24px));
+  max-height: 45%;
+  overflow: auto;
+  display: grid;
+  gap: 8px;
+}
+.segment-instruction { top: 54px; left: 12px; font-size: 13px; }
+.material-actions { display: grid; gap: 10px; margin-top: 12px; }
+.material-actions > div, .material-actions label { display: grid; gap: 6px; }
+.material-actions input, .material-actions select {
+  min-width: 0;
+  background: #242638;
+  color: #f3f4f6;
+  border: 1px solid #45475d;
+  border-radius: 8px;
+  padding: 8px;
+}

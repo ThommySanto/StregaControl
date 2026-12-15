@@ -23,7 +23,8 @@ export function AddElementSheet({ onPick, onCancel, placing, onCancelPlacing }: 
   if (placing) {
     const type = getCategoryDef(placing.category).types.find(t => t.value === placing.type)
     return <div className="placement-hint" role="status">
-      <div><strong>{type?.label ?? 'Elemento'}</strong><small>Tocca la mappa per scegliere la posizione.</small></div>
+      <div><strong>{type?.label ?? 'Elemento'}</strong><small>{placing.type === 'passacavi'
+        ? 'Tocca inizio e fine sulla mappa.' : 'Tocca la mappa per scegliere la posizione.'}</small></div>
       <button className="quiet-button" onClick={onCancelPlacing}>Annulla</button>
     </div>
   }

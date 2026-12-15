@@ -7,8 +7,14 @@ import { STATUS_LABELS, type OrganizationStatus } from '@/types'
 import { useState } from 'react'
 import type { MapElement, Zone } from '@/types'
 import { getCategoryDef, getTypeDef } from './catalog'
+import { MaterialActions } from './MaterialActions'
+import { TypeIcon } from './icons'
 
 interface ElementDetailsPanelProps {
+  candidates?: MapElement[]
+  onSplit?: (quantity: number) => void
+  onMerge?: (source: string) => Promise<boolean>
+  onRepositionSegment?: () => void
   canEdit: boolean
   element: MapElement
   zones: Zone[]
@@ -22,6 +28,7 @@ interface ElementDetailsPanelProps {
 }
 
 export function ElementDetailsPanel({
+  candidates, onSplit, onMerge, onRepositionSegment,
   element,
   canEdit,
   zones,
@@ -81,7 +88,11 @@ export function ElementDetailsPanel({
     <div className="element-details-panel fixed max-h-[85dvh] overflow-y-auto text-gray-900 inset-x-0 bottom-0 z-30 rounded-t-2xl border-t border-gray-200 bg-white p-4 shadow-xl sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-80 sm:rounded-2xl sm:border">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-xl">{typeDef?.icon ?? categoryDef.icon}</span>
+          <span className="picker-icon" style={{ backgroundColor: categoryDef.dot }}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <g transform="translate(12 12)"><TypeIcon type={element.type} category={element.category} size={20} /></g>
+            </svg>
+          </span>
           {editing ? (
             <input
               maxLength={200}
@@ -179,6 +190,10 @@ export function ElementDetailsPanel({
       </div>
 
       {validationError && <p role="alert" className="mt-2 text-sm text-red-700">{validationError}</p>}
+      {canEdit && !editing && onSplit && onMerge && candidates &&
+        <MaterialActions element={element} candidates={candidates} onSplit={onSplit} onMerge={onMerge} />}
+      {canEdit && element.type === 'passacavi' && onRepositionSegment &&
+        <button className="quiet-button" onClick={onRepositionSegment}>Ridisegna passacavi</button>}
       {!canEdit ? null : confirmingDelete ? (
         <div className="mt-4 rounded-lg bg-red-50 p-2.5">
           <p className="text-xs text-red-700">Eliminare definitivamente questo elemento?</p>

@@ -19,6 +19,7 @@ import { SearchBar } from '@/search/SearchBar'
 import { ZonePlacementDialog } from './ZonePlacementDialog'
 import { POLVERIGI_MAP_ID, ZONE_SHAPES } from './zoneShapes'
 import { suggestZone } from './zoneGeometry'
+import { groupMaterials } from './materialGroups'
 
 interface MapViewProps {
   baseMapId: string
@@ -55,6 +56,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
     elementsApi
 
   const filters = useFilters(elements, zones)
+  const { enableCategory, setActiveZoneId, setQuery } = filters
   const mapContainer = useRef<HTMLDivElement>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [notice, setNotice] = useState('')
@@ -88,32 +90,32 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
   const MAX_MARKER_PX = 20
   const targetScreenPx = MAX_MARKER_PX - (MAX_MARKER_PX - MIN_MARKER_PX) * zoomRatio
   const markerRadius = (targetScreenPx * viewBox.w) / containerWidthPx
-  const markerGroups = useMemo(() => {
-    const cells = new Map<string, MapElement[]>()
-    const cell = markerRadius * 3
-    for (const el of filters.filteredElements) {
-      const key = Math.floor(el.x * width / cell) + ':' + Math.floor(el.y * height / cell)
-      const group = cells.get(key) ?? []
-      group.push(el); cells.set(key, group)
-    }
-    return Array.from(cells.values()).flatMap(group => zoomRatio < 0.12 ? group.map(el => [el]) : [group])
-  }, [filters.filteredElements, markerRadius, width, height, zoomRatio])
+  const markerGroups = useMemo(() => groupMaterials(filters.filteredElements, width, height, markerRadius * 2.7),
+    [filters.filteredElements, markerRadius, width, height])
 
   // Flusso di aggiunta elemento (§17): showPicker = scelta categoria/tipo,
   // placing = in attesa di un tap sulla mappa per posizionarlo.
   const [showPicker, setShowPicker] = useState(false)
   const [placing, setPlacing] = useState<PendingPlacement | null>(null)
-  const placementStart = useRef<{ x: number; y: number } | null>(null)
+  const [segmentStart, setSegmentStart] = useState<{ x: number; y: number } | null>(null)
+  const [segmentEdit, setSegmentEdit] = useState<MapElement | null>(null)
+  const [split, setSplit] = useState<{ element: MapElement; quantity: number } | null>(null)
+  const [openGroup, setOpenGroup] = useState<string[]>([])
+  const placementStart = useRef<{ id: number; x: number; y: number } | null>(null)
+  const placementPointers = useRef(new Set<number>())
   const [pendingZone, setPendingZone] = useState<{
-    x: number; y: number; placement?: PendingPlacement; element?: MapElement
+    x: number; y: number; end_x?: number; end_y?: number; placement?: PendingPlacement; element?: MapElement
   } | null>(null)
   const [selected, setSelected] = useState<MapElement | null>(null)
   useEffect(() => {
     const id = params.get('elemento')
     if (!id) return
     const match = elements.find(e => e.id === id)
-    if (match) { setSelected(match); focusPoint(match.x, match.y); setParams({}, { replace: true }) }
-  }, [elements, params, setParams, focusPoint])
+    if (match) {
+      enableCategory(match.category); setActiveZoneId(null); setQuery('')
+      setSelected(match); focusPoint(match.x, match.y); setParams({}, { replace: true })
+    }
+  }, [elements, params, setParams, focusPoint, enableCategory, setActiveZoneId, setQuery])
   const mayEdit = (el: MapElement) => canEdit && (role !== 'collaborator' || el.assigned_to === session?.user.id)
   const suggestion = pendingZone ? suggestZone(baseMapId, pendingZone.x, pendingZone.y) : null
   const suggestedZone = suggestion?.kind === 'zone'
@@ -123,27 +125,41 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
   function handleMapPointerUp(e: ReactPointerEvent<SVGSVGElement>) {
     handlePointerUp(e)
     if (!placing) return
+    placementPointers.current.delete(e.pointerId)
     const start = placementStart.current
     placementStart.current = null
-    if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) return
+    if (!start || start.id !== e.pointerId || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) return
     const { x, y } = clientToNormalized(e.clientX, e.clientY)
+    if (placing.type === 'passacavi') {
+      if (!segmentStart) { setSegmentStart({ x, y }); return }
+      if (Math.hypot((x - segmentStart.x) * width, (y - segmentStart.y) * height) < 1) {
+        setNotice('Scegli un punto finale diverso.'); return
+      }
+      setPendingZone({ ...segmentStart, end_x: x, end_y: y, placement: placing, element: segmentEdit ?? undefined })
+      setSegmentStart(null); setPlacing(null); setSegmentEdit(null); return
+    }
     setPendingZone({ x, y, placement: placing })
     setPlacing(null)
   }
 
-  async function confirmZone(zoneId: string | null) {
+  async function confirmZone(zoneId: string | null, quantity: number, repeat: boolean) {
     if (!pendingZone) return false
-    const { x, y, element, placement } = pendingZone
+    const { x, y, element, placement, end_x, end_y } = pendingZone
     let saved = false
-    if (element) saved = await updateElement(element.id, { x, y, zone_id: zoneId })
+    if (split) saved = await elementsApi.splitMaterial(split.element.id, split.quantity, x, y, zoneId)
+    else if (element) saved = await updateElement(element.id, { x, y, zone_id: zoneId, end_x, end_y })
     else if (placement) {
       const typeDef = getTypeDef(placement.category, placement.type)
       saved = Boolean(await createElement({
         ...placement, name: typeDef?.label ?? placement.type, notes: null,
-        x, y, zone_id: zoneId, quantity: null,
+        x, y, zone_id: zoneId, quantity, end_x, end_y,
       }))
     }
-    if (saved) setPendingZone(null)
+    if (saved) {
+      if (placement) enableCategory(placement.category)
+      setPendingZone(null); setSplit(null)
+      if (repeat && placement && !element && !split) setPlacing(placement)
+    }
     return saved
   }
 
@@ -233,16 +249,38 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
               WebkitUserSelect: 'none',
             }}
             onPointerDown={e => {
-              if (placing) placementStart.current = { x: e.clientX, y: e.clientY }
+              if (placing) {
+                placementPointers.current.add(e.pointerId)
+                placementStart.current = placementPointers.current.size === 1
+                  ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null
+              }
               handlePointerDown(e)
             }}
             onPointerMove={handlePointerMove}
             onPointerUp={handleMapPointerUp}
-            onPointerCancel={e => { placementStart.current = null; handlePointerUp(e) }}
+            onPointerCancel={e => { placementStart.current = null; placementPointers.current.delete(e.pointerId); handlePointerUp(e) }}
             onWheel={handleWheel}
           >
             {/* Livello 0: base cartografica fissa (§7, §39) */}
             <g>{artwork}</g>
+            {filters.filteredElements.filter(el => el.type === 'passacavi' && el.end_x != null && el.end_y != null)
+              .map(el => <g key={'segment-' + el.id} role="button" tabIndex={0} aria-label={'Passacavi ' + el.name}
+                onPointerDown={e => e.stopPropagation()} onPointerUp={e => { e.stopPropagation(); setSelected(el) }}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') setSelected(el) }}>
+                <line x1={el.x * width} y1={el.y * height} x2={el.end_x! * width} y2={el.end_y! * height}
+                  stroke="#292524" strokeWidth={markerRadius * .5} strokeLinecap="round" />
+                <line x1={el.x * width} y1={el.y * height} x2={el.end_x! * width} y2={el.end_y! * height}
+                  stroke="#f59e0b" strokeWidth={markerRadius * .28} strokeLinecap="round" strokeDasharray={markerRadius * .55} />
+                <line x1={el.x * width} y1={el.y * height} x2={el.end_x! * width} y2={el.end_y! * height}
+                  stroke="transparent" strokeWidth={markerRadius * 1.6} />
+              </g>)}
+            {segmentStart && <circle cx={segmentStart.x * width} cy={segmentStart.y * height}
+              r={markerRadius * .6} fill="#f59e0b" stroke="white" pointerEvents="none" />}
+            {pendingZone?.end_x != null && pendingZone.end_y != null &&
+              <line x1={pendingZone.x * width} y1={pendingZone.y * height}
+                x2={pendingZone.end_x * width} y2={pendingZone.end_y * height}
+                stroke="#f59e0b" strokeWidth={markerRadius * .5} strokeDasharray={markerRadius * .6}
+                pointerEvents="none" />}
             {showBoundaries && baseMapId === POLVERIGI_MAP_ID && <g pointerEvents="none" aria-hidden="true">
               {Object.entries(ZONE_SHAPES).map(([name, points]) => {
                 const color = ({ Borgo: '#2563eb', Roccolo: '#7c3aed', Piazza: '#ca8a04' } as Record<string, string>)[name]
@@ -263,13 +301,13 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
               if (group.length > 1) {
                 const x = group.reduce((sum, el) => sum + el.x, 0) / group.length
                 const y = group.reduce((sum, el) => sum + el.y, 0) / group.length
-                const open = () => focusPoint(x, y, Math.min(12, 2 / zoomRatio))
+                const open = () => setOpenGroup(group.map(e => e.id))
                 return <g key={'group-' + group[0].id} transform={`translate(${x * width} ${y * height})`}
                   role="button" tabIndex={0} aria-label={`Apri gruppo di ${group.length} elementi`}
                   onPointerDown={e => e.stopPropagation()} onPointerUp={e => { e.stopPropagation(); open() }}
                   onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } }}>
                   <circle r={markerRadius * 1.2} fill="#242638" stroke="white" strokeWidth={markerRadius * 0.15} />
-                  <text textAnchor="middle" dominantBaseline="central" fontSize={markerRadius} fill="white">{group.length}</text>
+                  <text textAnchor="middle" dominantBaseline="central" fontSize={markerRadius * .8} fill="white">{group.length}▤</text>
                 </g>
               }
               const el = group[0]
@@ -352,15 +390,25 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
             setShowPicker(false)
           }}
           onCancel={() => setShowPicker(false)}
-          onCancelPlacing={() => setPlacing(null)}
+          onCancelPlacing={() => { setPlacing(null); setSegmentStart(null); setSegmentEdit(null); setSplit(null) }}
         />
       )}
+      {placing?.type === 'passacavi' && segmentStart && <div className="segment-instruction" role="status">Tocca il punto finale del passacavi.</div>}
+
+      {openGroup.length > 0 && <div className="material-group-list" role="dialog" aria-label="Elementi vicini">
+        <div className="element-picker-head"><strong>Elementi vicini</strong>
+          <button className="quiet-button" onClick={() => setOpenGroup([])}>Chiudi</button></div>
+        {elements.filter(e => openGroup.includes(e.id)).map(e => <button key={e.id} className="quiet-button"
+          onClick={() => { setSelected(e); setOpenGroup([]); focusPoint(e.x, e.y, 6) }}>
+          {e.name} · ×{e.quantity ?? 1}
+        </button>)}
+      </div>}
 
       {pendingZone && <ZonePlacementDialog
         name={pendingZone.element?.name ?? getTypeDef(pendingZone.placement!.category, pendingZone.placement!.type)?.label ?? 'Elemento'}
         zones={zones} initialZoneId={suggestedZone ?? null}
-        suggestion={suggestion?.kind ?? 'unsupported'}
-        onCancel={() => setPendingZone(null)} onConfirm={confirmZone} />}
+        suggestion={suggestion?.kind ?? 'unsupported'} quantityEnabled={Boolean(pendingZone.placement && !split && !pendingZone.element)}
+        onCancel={() => { setPendingZone(null); setSplit(null) }} onConfirm={confirmZone} />}
 
       {selected && (
         <ElementDetailsPanel
@@ -368,6 +416,14 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
           canEdit={mayEdit(elements.find(e => e.id === selected.id) ?? selected)}
           element={elements.find((e) => e.id === selected.id) ?? selected}
           zones={zones}
+          candidates={elements.filter(mayEdit)}
+          onSplit={quantity => {
+            setSplit({ element: selected, quantity }); setPlacing({ category: selected.category, type: selected.type }); setSelected(null)
+          }}
+          onMerge={source => elementsApi.mergeMaterial(selected.id, source)}
+          onRepositionSegment={() => {
+            setSegmentEdit(selected); setPlacing({ category: selected.category, type: selected.type }); setSelected(null)
+          }}
           onClose={() => setSelected(null)}
           onSave={(id, patch) => updateElement(id, patch)}
           onDelete={async (id) => {

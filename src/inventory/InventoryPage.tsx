@@ -10,10 +10,12 @@ import { STATUS_LABELS, type MapElement, type Zone } from '@/types'
 import { useEffect } from 'react'
 import { supabase } from '@/db/supabaseClient'
 import { downloadCsv } from './downloadCsv'
+import { useMemberNames } from '@/auth/useMemberNames'
 
 export default function InventoryPage() {
   const { edition } = useEdition()
   const { role, session } = useAuth()
+  const memberNames = useMemberNames()
   const canEdit = role === 'admin' || role === 'organizer' || role === 'collaborator'
   const { elements, loading, loadError, stale, refresh, updateElement, deleteElement, duplicateElement } = useElements(edition?.id ?? null)
   const [zones, setZones] = useState<Zone[]>([])
@@ -86,7 +88,7 @@ export default function InventoryPage() {
         </select>
         <select aria-label="Responsabile" value={assignee} onChange={e => setAssignee(e.target.value)}>
           <option value="">Tutti i responsabili</option>
-          {members.length ? members.map(m => <option key={m.user_id} value={m.user_id}>{m.email}</option>) :
+          {members.length ? members.map(m => <option key={m.user_id} value={m.user_id}>{memberNames[m.user_id] ?? 'Membro senza nickname'}</option>) :
             <option value={session?.user.id}>Assegnati a me</option>}
         </select>
         <select aria-label="Ordina" value={sort} onChange={e => setSort(e.target.value)}>

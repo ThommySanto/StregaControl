@@ -14,6 +14,8 @@ export interface NewElementInput {
   y: number
   zone_id: string | null
   quantity: number | null
+  end_x?: number | null
+  end_y?: number | null
 }
 export type UseElementsResult = ReturnType<typeof useElements>
 
@@ -140,5 +142,31 @@ export function useElements(editionId: string | null) {
     } catch { finish(false); return null }
   }, [elements, start, finish])
 
-  return { elements, loading, loadError, saveStatus, stale, refresh: () => setRevision(n => n + 1), createElement, updateElement, deleteElement, duplicateElement }
+  const splitMaterial = useCallback(async (id: string, quantity: number, x: number, y: number, zone: string | null) => {
+    const row = elements.find(e => e.id === id)
+    if (!row) return false
+    start()
+    try {
+      const { error } = await supabase.rpc('split_material', {
+        p_id: id, p_updated_at: row.updated_at, p_quantity: quantity, p_x: x, p_y: y, p_zone: zone,
+      })
+      if (error) { finish(false); return false }
+      finish(true); setRevision(n => n + 1); return true
+    } catch { finish(false); return false }
+  }, [elements, start, finish])
+
+  const mergeMaterial = useCallback(async (target: string, source: string) => {
+    const a = elements.find(e => e.id === target), b = elements.find(e => e.id === source)
+    if (!a || !b) return false
+    start()
+    try {
+      const { error } = await supabase.rpc('merge_material', {
+        p_target: a.id, p_target_updated: a.updated_at, p_source: b.id, p_source_updated: b.updated_at,
+      })
+      if (error) { finish(false); return false }
+      finish(true); setRevision(n => n + 1); return true
+    } catch { finish(false); return false }
+  }, [elements, start, finish])
+
+  return { elements, loading, loadError, saveStatus, stale, refresh: () => setRevision(n => n + 1), createElement, updateElement, deleteElement, duplicateElement, splitMaterial, mergeMaterial }
 }

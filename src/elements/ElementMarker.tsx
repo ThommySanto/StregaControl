@@ -49,7 +49,7 @@ export function ElementMarker({
 
   function handlePointerMove(e: ReactPointerEvent<SVGGElement>) {
     e.preventDefault()
-    if (!dragging.current || !canEdit) return
+    if (!dragging.current || !canEdit || element.type === 'passacavi') return
     e.stopPropagation()
     const dx = e.clientX - startClient.current.x
     const dy = e.clientY - startClient.current.y
@@ -88,7 +88,7 @@ export function ElementMarker({
       }}
       role="button"
       tabIndex={0}
-      aria-label={element.name}
+      aria-label={element.name + ((element.quantity ?? 1) > 1 ? ' ×' + element.quantity : '')}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(element) } }}
       className="cursor-grab active:cursor-grabbing"
       style={{ touchAction: 'none' }}
@@ -99,6 +99,11 @@ export function ElementMarker({
         fill={element.status === 'pronto' || element.status === 'completato' ? '#16A34A' :
           element.status === 'annullato' ? '#DC2626' : '#F3F4F6'} stroke="#242638" strokeWidth={radius * 0.08} />
       <TypeIcon type={element.type} category={element.category} size={radius * 1.8} color="white" />
+      {(element.quantity ?? 1) > 1 && <g pointerEvents="none" transform={`translate(${radius * .72} ${radius * .85})`}>
+        <rect x={-radius * .7} y={-radius * .38} width={radius * 1.4} height={radius * .76}
+          rx={radius * .3} fill="#11121b" stroke="white" strokeWidth={radius * .08} />
+        <text textAnchor="middle" dominantBaseline="central" fontSize={radius * .55} fill="white" fontWeight="bold">×{element.quantity}</text>
+      </g>}
     </g>
   )
 }

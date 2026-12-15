@@ -78,3 +78,7 @@ Il controllo Supabase segnala le RPC SECURITY DEFINER invocabili da authenticate
 ## Profili e inviti
 
 La migrazione 0014 conserva le basi e le edizioni esistenti. I nickname sono gestiti tramite RPC per il solo utente corrente e sono univoci senza distinzione di maiuscole. Gli inviti vengono attivati solo dal destinatario autenticato con email confermata e ruolo registrato dall'amministratore, entro sette giorni. Le modifiche dei permessi restano serializzate e registrate. L'archivio delle edizioni richiede admin o organizer ed è reversibile. Il test CI usa solo utenti sintetici.
+
+## Catalogo materiali e operazioni sulle quantità
+
+La migrazione 0015 aggiunge la geometria dei passacavi senza modificare le coordinate esistenti. Le RPC di divisione e unione operano con i privilegi del chiamante e rispettano RLS. I record vengono bloccati durante l'operazione e il timestamp atteso protegge dai conflitti. L'unione richiede metadati compatibili e rifiuta l'eliminazione di gruppi con commenti. I test su database isolato e una verifica del backup sono necessari prima del rilascio.

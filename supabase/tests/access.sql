@@ -72,4 +72,34 @@ select pg_temp.expect_denied('select public.admin_change_member((select outsider
 reset role;
 select pg_temp.assert_true(exists(select 1 from stregacontrol_private.member_audit
   where target_id=(select outsider from fixture) and action='activate_invite'),'activation audited');
+-- Material operations use the same synthetic transaction and caller RLS.
+create temporary table material_fixture (a uuid, b uuid);
+insert into material_fixture values (gen_random_uuid(),gen_random_uuid());
+grant select on material_fixture to authenticated;
+set local role authenticated;
+select set_config('request.jwt.claim.sub',(select admin::text from fixture),true);
+insert into public.elements(id,edition_id,zone_id,category,type,name,x,y,quantity)
+select a,edition,zone,'audio','cassa','Cassa test',.4,.4,4 from material_fixture cross join fixture;
+select public.split_material(a,(select updated_at from public.elements where id=a),2,.6,.6,zone)
+  from material_fixture cross join fixture;
+select pg_temp.assert_true((select quantity=2 from public.elements where id=(select a from material_fixture)),
+  'split preserves remaining quantity');
+select pg_temp.assert_true((select sum(quantity)=4 from public.elements where edition_id=(select edition from fixture)
+  and name='Cassa test'),'split preserves total');
+select public.merge_material(a,(select updated_at from public.elements where id=a),
+  (select id from public.elements where edition_id=fixture.edition and name='Cassa test' and id<>a),
+  (select updated_at from public.elements where edition_id=fixture.edition and name='Cassa test' and id<>a))
+  from material_fixture cross join fixture;
+select pg_temp.assert_true((select quantity=4 from public.elements where id=(select a from material_fixture)),
+  'merge preserves total');
+select pg_temp.expect_denied('insert into public.elements(edition_id,category,type,name,x,y) select edition,''elettrico'',''passacavi'',''Test'',.2,.2 from fixture');
+select set_config('request.jwt.claim.sub',(select viewer::text from fixture),true);
+do $$ begin
+  begin
+    perform public.split_material((select a from material_fixture),now(),1,.3,.3,null);
+    raise exception 'Viewer should not split';
+  exception when no_data_found or insufficient_privilege then null;
+  end;
+end $$;
+reset role;
 rollback;

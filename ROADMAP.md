@@ -82,3 +82,7 @@ Le note precedenti sono storiche. Il ripristino Auth completo e il collaudo degl
 - Implementati nickname, attivazione inviti confermati e archivio reversibile delle edizioni.
 - Le basi storiche restano disponibili. Le nuove edizioni utilizzano la base Polverigi corrente.
 - Revisione delle tipologie del catalogo rinviata alla definizione con l'organizzazione.
+
+## Catalogo materiali
+
+Piano e checklist in [Catalogo materiali](CATALOGO_MATERIALI_PIANO.md). Implementazione in collaudo su ramo isolato. Migrazione 0015 da verificare prima del rilascio.

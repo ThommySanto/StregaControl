@@ -36,6 +36,8 @@ export interface Poi {
 }
 
 export interface MapElement {
+  end_x?: number | null
+  end_y?: number | null
   status: OrganizationStatus
   assigned_to: string | null
   id: string

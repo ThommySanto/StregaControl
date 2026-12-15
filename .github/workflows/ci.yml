@@ -6,6 +6,7 @@ on:
       - ci/stregacontrol-check
       - ci/stregacontrol-zones
       - ci/stregacontrol-workspace
+      - ci/stregacontrol-catalog
   workflow_dispatch:
 
 permissions:

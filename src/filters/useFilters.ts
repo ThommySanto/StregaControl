@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { Category, MapElement, Zone } from '@/types'
 import { CATEGORY_DEFS, getTypeDef } from '@/elements/catalog'
 
@@ -7,7 +7,9 @@ const ALL_CATEGORIES: Category[] = CATEGORY_DEFS.map((c) => c.value)
 // "Tutte le zone" e' rappresentato da null nello stato, cosi' come
 // zone_id === null per un elemento senza zona assegnata (§22).
 export function useFilters(elements: MapElement[], zones: Zone[]) {
-  const [activeCategories, setActiveCategories] = useState<Set<Category>>(new Set(ALL_CATEGORIES))
+  const [activeCategories, setActiveCategories] = useState<Set<Category>>(
+    new Set(ALL_CATEGORIES.filter(c => c !== 'allestimento')),
+  )
   const [activeZoneId, setActiveZoneId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
 
@@ -22,6 +24,10 @@ export function useFilters(elements: MapElement[], zones: Zone[]) {
       return next
     })
   }
+
+  const enableCategory = useCallback((category: Category) => {
+    setActiveCategories(prev => prev.has(category) ? prev : new Set([...prev, category]))
+  }, [])
 
   function showOnlyCategory(category: Category) {
     // Scorciatoia usata dai contatori (§23): clic su un contatore
@@ -76,6 +82,7 @@ export function useFilters(elements: MapElement[], zones: Zone[]) {
   return {
     activeCategories,
     toggleCategory,
+    enableCategory,
     showOnlyCategory,
     resetCategories,
     activeZoneId,

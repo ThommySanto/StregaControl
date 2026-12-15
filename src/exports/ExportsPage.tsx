@@ -65,6 +65,10 @@ export default function ExportsPage() {
       <p>{new Date().toLocaleDateString('it-IT')} · {zoneLabel} · {categoryLabel}</p>
       <svg viewBox={`0 0 ${parsed.width} ${parsed.height}`} width="100%" role="img" aria-label="Mappa esportata">
         {parsed.artwork}
+        {rows.filter(e => e.type === 'passacavi' && e.end_x != null && e.end_y != null).map(e =>
+          <line key={'segment-' + e.id} x1={e.x * parsed.width} y1={e.y * parsed.height}
+            x2={e.end_x! * parsed.width} y2={e.end_y! * parsed.height}
+            stroke="#ea580c" strokeWidth={radius * .45} strokeDasharray={radius * .5} />)}
         {labels.map((p, i) => <g key={rows[i].id}>
           <line x1={p.x} y1={p.y} x2={p.labelX} y2={p.labelY} stroke="#334155" strokeWidth={radius * 0.18} />
           <circle cx={p.x} cy={p.y} r={radius * 0.22} fill="#334155" />

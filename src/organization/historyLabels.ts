@@ -1,6 +1,6 @@
 import { STATUS_LABELS, type OrganizationStatus } from '@/types'
 import type { Zone } from '@/types'
-import { CATEGORY_DEFS } from '@/elements/catalog'
+import { CATEGORY_DEFS, getTypeDef } from '@/elements/catalog'
 
 export const ACTION_LABELS: Record<string, string> = {
   create: 'Creazione', update: 'Modifica', move: 'Spostamento', delete: 'Eliminazione',
@@ -23,6 +23,12 @@ export function describeChanges(before: Data, after: Data, zones: Zone[], names:
     if (key === 'assigned_to') return names[String(value)] ?? 'Membro senza nickname'
     if (key === 'status') return STATUS_LABELS[value as OrganizationStatus] ?? 'Stato non disponibile'
     if (key === 'category') return CATEGORY_DEFS.find(c => c.value === value)?.label ?? String(value)
+    if (key === 'type') {
+      for (const category of CATEGORY_DEFS) {
+        const type = getTypeDef(category.value, String(value))
+        if (type) return type.label
+      }
+    }
     if (key === 'archived_at') return value ? 'Archiviata' : 'Attiva'
     return String(value)
   }
@@ -34,6 +40,7 @@ export function describeChanges(before: Data, after: Data, zones: Zone[], names:
     if (before && after) result.push(`${label}: ${display(key, a)} → ${display(key, b)}`)
     else result.push(`${label}: ${display(key, after ? b : a)}`)
   }
-  if (before && after && (before.x !== after.x || before.y !== after.y)) result.push('Posizione sulla mappa aggiornata')
+  if (before && after && (before.x !== after.x || before.y !== after.y ||
+    before.end_x !== after.end_x || before.end_y !== after.end_y)) result.push('Posizione sulla mappa aggiornata')
   return result
 }

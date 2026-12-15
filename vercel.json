@@ -3,7 +3,8 @@
     "deploymentEnabled": {
       "ci/stregacontrol-check": false,
       "ci/stregacontrol-zones": false,
-      "ci/stregacontrol-workspace": false
+      "ci/stregacontrol-workspace": false,
+      "ci/stregacontrol-catalog": false
     }
   },
   "headers": [
