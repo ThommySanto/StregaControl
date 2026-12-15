@@ -4,6 +4,7 @@
 export type Category = 'allestimento' | 'elettrico' | 'audio' | 'luci'
 
 export interface Edition {
+  gps_enabled?: boolean
   archived_at?: string | null
   id: string
   name: string

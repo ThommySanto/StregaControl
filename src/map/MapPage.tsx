@@ -89,6 +89,7 @@ export default function MapPage() {
       zones={zones}
       editionLabel={`${edition.name} ${edition.year}`}
       editionId={edition.id}
+      gpsEnabled={edition.gps_enabled === true}
       elementsApi={elementsApi}
       canEdit={canEdit}
     />
