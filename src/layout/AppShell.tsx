@@ -68,6 +68,7 @@ function ShellContent({ children }: { children: ReactNode }) {
   const links = [
     { to: '/', label: 'Dashboard', icon: 'dashboard' },
     { to: '/mappa', label: 'Mappa', icon: 'map' },
+    { to: '/sopralluogo', label: 'Sopralluogo', icon: 'map' },
     { to: '/inventario', label: 'Inventario', icon: 'inventory' },
     { to: '/edizioni', label: 'Edizioni', icon: 'editions' },
     { to: '/checklist', label: 'Checklist', icon: 'tasks' },

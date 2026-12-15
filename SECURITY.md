@@ -90,3 +90,7 @@ La migrazione 0016 blocca l'accesso applicativo durante il ripristino e verifica
 ## Collaudo di usabilità
 
 Il collaudo nel browser ha utilizzato la sessione amministrativa esistente e l'edizione di prova. Non sono stati modificati ruoli, credenziali, policy o dati della manifestazione. I controlli di autorizzazione per tutti i ruoli richiedono sessioni di prova dedicate. Le modifiche di presentazione non sostituiscono le verifiche RLS.
+
+## Sopralluogo
+
+La vista dedicata riutilizza le operazioni esistenti sugli elementi e i controlli RLS. L'azione rapida rispetta i permessi mostrati dalla UI e usa l'aggiornamento condizionato dal timestamp. Il banco locale simula i ruoli e non verifica l'autorizzazione sul database. Nessun dato di posizione del dispositivo viene richiesto dalla vista sopralluogo. Non è prevista la sincronizzazione offline.

@@ -100,3 +100,14 @@ Piano e checklist in [Catalogo materiali](CATALOGO_MATERIALI_PIANO.md). Implemen
 - [ ] Verificare visivamente le correzioni su dispositivi mobili reali.
 - [ ] Collaudare con sessioni di tutti i ruoli e con un salvataggio nell'edizione di prova.
 - [ ] Calibrazione GPS sul posto a Polverigi, fuori da questo collaudo.
+
+## Modalità sopralluogo
+
+- [x] Vista dedicata con selezione zona, elenco filtrabile, avanzamento e scheda rapida.
+- [x] Inserimento tramite catalogo e aggiornamento dello stato con i permessi esistenti.
+- [x] Banco UI locale con dati sintetici e simulazione di ruoli ed errori.
+- [ ] Verifica con sessioni reali di prova, conflitti e rete sul posto.
+- [ ] Verifica su iPhone fisico.
+- [ ] Pubblicazione in produzione previa autorizzazione.
+
+Dettagli in [SOPRALLUOGO.md](SOPRALLUOGO.md).

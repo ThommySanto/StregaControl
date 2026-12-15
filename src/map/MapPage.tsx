@@ -7,7 +7,7 @@ import type { Zone, Poi } from '@/types'
 import { useElements } from '@/elements/useElements'
 import MapView from './MapView'
 
-export default function MapPage() {
+export default function MapPage({ survey = false }: { survey?: boolean }) {
   const { edition, loading: editionsLoading, error: editionsError } = useEdition()
   const { role } = useAuth()
   const canEdit = role === 'admin' || role === 'organizer' || role === 'collaborator'
@@ -79,6 +79,7 @@ export default function MapPage() {
   }
 
   if (elementsApi.loadError) return <p role="alert" className="p-4">{elementsApi.loadError}</p>
+  if (survey && elementsApi.loading) return <p role="status" className="p-4">Caricamento materiali del sopralluogo.</p>
 
   return (
     <MapView
@@ -89,9 +90,10 @@ export default function MapPage() {
       zones={zones}
       editionLabel={`${edition.name} ${edition.year}`}
       editionId={edition.id}
-      gpsEnabled={edition.gps_enabled === true}
+      gpsEnabled={!survey && edition.gps_enabled === true}
       elementsApi={elementsApi}
       canEdit={canEdit}
+      survey={survey}
     />
   )
 }

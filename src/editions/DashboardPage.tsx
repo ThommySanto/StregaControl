@@ -45,7 +45,10 @@ export default function DashboardPage() {
   return <main className="page-content">
     <div className="page-heading"><div><p className="eyebrow">Notte delle Streghe · Polverigi</p>
       <h1>Dashboard</h1><p>Panoramica dell’edizione e delle risorse.</p></div>
-      <Link to="/mappa" className="primary-link">Apri mappa</Link></div>
+      <div className="dashboard-actions">
+        <Link to="/sopralluogo" className="primary-link">Avvia sopralluogo</Link>
+        <Link to="/mappa" className="quiet-button">Apri mappa</Link>
+      </div></div>
     {loading ? <p role="status">Caricamento edizioni…</p> : error ? <p role="alert">Impossibile caricare le edizioni.</p> :
       !edition ? <p>Nessuna edizione disponibile.</p> : <>
       <section className="surface"><p className="eyebrow">Edizione selezionata</p>

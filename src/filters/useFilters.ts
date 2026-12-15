@@ -6,9 +6,9 @@ const ALL_CATEGORIES: Category[] = CATEGORY_DEFS.map((c) => c.value)
 
 // "Tutte le zone" e' rappresentato da null nello stato, cosi' come
 // zone_id === null per un elemento senza zona assegnata (§22).
-export function useFilters(elements: MapElement[], zones: Zone[]) {
+export function useFilters(elements: MapElement[], zones: Zone[], includeAll = false) {
   const [activeCategories, setActiveCategories] = useState<Set<Category>>(
-    new Set(ALL_CATEGORIES.filter(c => c !== 'allestimento')),
+    new Set(ALL_CATEGORIES.filter(c => includeAll || c !== 'allestimento')),
   )
   const [activeZoneId, setActiveZoneId] = useState<string | null>(null)
   const [query, setQuery] = useState('')

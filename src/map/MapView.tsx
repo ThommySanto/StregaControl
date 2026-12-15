@@ -22,6 +22,7 @@ import { suggestZone } from './zoneGeometry'
 import { groupMaterials } from './materialGroups'
 import { useGps } from './useGps'
 import { CalibrationDialog } from './CalibrationDialog'
+import { SurveyDetail, SurveyList } from '@/survey/SurveyPanels'
 
 interface MapViewProps {
   baseMapId: string
@@ -33,9 +34,10 @@ interface MapViewProps {
   poi: Poi[]
   canEdit: boolean
   elementsApi: UseElementsResult
+  survey?: boolean
 }
 
-export default function MapView({ baseMapId, svgData, zones, editionLabel, elementsApi, canEdit, poi, gpsEnabled, editionId }: MapViewProps) {
+export default function MapView({ baseMapId, svgData, zones, editionLabel, elementsApi, canEdit, poi, gpsEnabled, editionId, survey = false }: MapViewProps) {
   const { role, session } = useAuth()
   const gps = useGps(gpsEnabled, editionId)
   const [calibrating, setCalibrating] = useState(false)
@@ -60,7 +62,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
   const { elements, saveStatus, createElement, updateElement, deleteElement, duplicateElement } =
     elementsApi
 
-  const filters = useFilters(elements, zones)
+  const filters = useFilters(elements, zones, survey)
   const { enableCategory, setActiveZoneId, setQuery } = filters
   const mapContainer = useRef<HTMLDivElement>(null)
   const [fullscreen, setFullscreen] = useState(false)
@@ -82,6 +84,19 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
   const [showBoundaries, setShowBoundaries] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
   const [viewShortcut, setViewShortcut] = useState<string | null>('all')
+  const [surveyZone, setSurveyZone] = useState('')
+  const [surveyListOpen, setSurveyListOpen] = useState(() => window.matchMedia('(min-width: 901px)').matches)
+  const [fullDetails, setFullDetails] = useState(false)
+  const [surveySaving, setSurveySaving] = useState(false)
+  const [surveyMessage, setSurveyMessage] = useState('')
+  const [surveyHelp, setSurveyHelp] = useState(false)
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    if (!survey) return
+    const sync = () => setOnline(navigator.onLine)
+    window.addEventListener('online', sync); window.addEventListener('offline', sync)
+    return () => { window.removeEventListener('online', sync); window.removeEventListener('offline', sync) }
+  }, [survey])
 
   // Dimensione dinamica dei marker (richiesta esplicita): restano leggibili
   // a schermo a qualunque livello di zoom, ma si ingrandiscono un po'
@@ -125,6 +140,28 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
     }
   }, [elements, params, setParams, focusPoint, enableCategory, setActiveZoneId, setQuery])
   const mayEdit = (el: MapElement) => canEdit && (role !== 'collaborator' || el.assigned_to === session?.user.id)
+  const currentSelection = selected ? elements.find(el => el.id === selected.id) ?? selected : null
+  function selectSurveyZone(id: string) {
+    setSurveyZone(id); setActiveZoneId(id || null); setSelected(null); setFullDetails(false)
+    const zone = zones.find(z => z.id === id)
+    if (zone) { goToZone(zone); setViewShortcut(zone.id) }
+    else { resetView(); setViewShortcut('all') }
+  }
+  function selectSurveyElement(el: MapElement) {
+    setSurveyMessage('')
+    setSelected(el); setFullDetails(false); setSurveyListOpen(false); setViewShortcut(null)
+    focusPoint(el.x, el.y)
+  }
+  async function markSurveyReady(el: MapElement) {
+    if (surveySaving || !online || !mayEdit(el)) return
+    setSurveySaving(true); setSurveyMessage('')
+    try {
+      const saved = await updateElement(el.id, { status: 'pronto' })
+      setSurveyMessage(saved ? 'Stato aggiornato a Pronto.' :
+        'Salvataggio non riuscito. Verifica la connessione o ricarica per controllare eventuali modifiche.')
+    } catch { setSurveyMessage('Salvataggio non riuscito. Verifica la connessione e riprova.') }
+    finally { setSurveySaving(false) }
+  }
   const suggestion = pendingZone ? suggestZone(baseMapId, pendingZone.x, pendingZone.y) : null
   const suggestedZone = suggestion?.kind === 'zone'
     ? zones.find(z => z.name.toLocaleLowerCase('it') === suggestion.name.toLocaleLowerCase('it'))?.id
@@ -164,6 +201,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
       }))
     }
     if (saved) {
+      if (survey) setSurveyMessage(element ? 'Posizione aggiornata.' : 'Materiale aggiunto alla mappa.')
       if (placement) enableCategory(placement.category)
       setPendingZone(null); setSplit(null)
       if (repeat && placement && !element && !split) setPlacing(placement)
@@ -172,13 +210,44 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
   }
 
   return (
-    <div className="map-screen">
-      <header className="map-toolbar">
+    <div className={'map-screen' + (survey ? ' survey-mode' : '')}>
+      {survey && <header className="survey-toolbar">
+        <div className="survey-toolbar-title">
+          <Link to="/mappa" className="survey-back">← Esci dal sopralluogo</Link>
+          <h1>Sopralluogo</h1><p>{editionLabel}</p>
+        </div>
+        <label>Zona<select value={surveyZone} onChange={e => selectSurveyZone(e.target.value)}>
+          <option value="">Tutta la festa</option>
+          {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
+        </select></label>
+        <button className="quiet-button" onClick={() => { setSelected(null); setFullDetails(false); setSurveyListOpen(v => !v) }}
+          aria-expanded={surveyListOpen}>Materiali</button>
+        <button className="quiet-button" onClick={() => setSurveyHelp(v => !v)}
+          aria-expanded={surveyHelp}>Guida</button>
+        <SaveStatusBadge status={elementsApi.saveStatus} />
+        {!online && <p role="status" className="survey-offline">Connessione assente. I dati mostrati possono non essere aggiornati.</p>}
+        {elementsApi.stale && <button className="quiet-button" onClick={() => {
+          if (window.confirm('Ricaricare i materiali e chiudere la scheda aperta?')) {
+            setSelected(null); setFullDetails(false); elementsApi.refresh()
+          }
+        }}>Aggiornamenti disponibili · Ricarica</button>}
+      </header>}
+      {survey && surveyMessage && <div className="survey-message" role="status">
+        <span>{surveyMessage}</span>
+        {surveyMessage.startsWith('Salvataggio non riuscito') && <button className="quiet-button" onClick={() => {
+          if (window.confirm('Ricaricare i materiali e chiudere la scheda aperta?')) {
+            setSelected(null); setFullDetails(false); setSurveyMessage(''); elementsApi.refresh()
+          }
+        }}>Ricarica</button>}
+        <button className="quiet-button" onClick={() => setSurveyMessage('')}>Chiudi avviso</button>
+      </div>}
+      {!survey && <header className="map-toolbar">
         <div>
           <Link to="/" className="block text-xs text-gray-400 hover:underline">
             ← Dashboard
           </Link>
           <h1 className="text-sm font-semibold">{editionLabel}</h1>
+          <Link to="/sopralluogo" className="survey-map-link">Avvia sopralluogo</Link>
         </div>
 
         <div className="map-search-wrap">
@@ -242,12 +311,12 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
             ))}
           </div>
         </div>
-      </header>
+      </header>}
 
       <div className="relative flex flex-1 overflow-hidden">
         {/* Sidebar filtri: sempre visibile da tablet in su (§32); su mobile
             e' un pannello a comparsa (§33), aperto dal pulsante "Filtri". */}
-        {filtersVisible && <aside className="map-filters">
+        {!survey && filtersVisible && <aside className="map-filters">
           <FilterPanel zones={zones} filters={filters} />
         </aside>}
 
@@ -295,8 +364,14 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
             <g pointerEvents={placing ? 'none' : undefined}>
             {filters.filteredElements.filter(el => el.type === 'passacavi' && el.end_x != null && el.end_y != null)
               .map(el => <g key={'segment-' + el.id} role="button" tabIndex={0} aria-label={'Passacavi ' + el.name}
-                onPointerDown={e => e.stopPropagation()} onPointerUp={e => { e.stopPropagation(); setSelected(el) }}
-                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') setSelected(el) }}>
+                onPointerDown={e => e.stopPropagation()} onPointerUp={e => {
+                  e.stopPropagation(); if (survey) selectSurveyElement(el); else setSelected(el)
+                }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault(); if (survey) selectSurveyElement(el); else setSelected(el)
+                  }
+                }}>
                 <line x1={el.x * width} y1={el.y * height} x2={el.end_x! * width} y2={el.end_y! * height}
                   stroke="#292524" strokeWidth={markerRadius * .5} strokeLinecap="round" />
                 <line x1={el.x * width} y1={el.y * height} x2={el.end_x! * width} y2={el.end_y! * height}
@@ -347,12 +422,12 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
                 key={el.id}
                 element={el}
                 selected={selected?.id === el.id}
-                canEdit={mayEdit(el)}
+                canEdit={!survey && mayEdit(el)}
                 mapWidth={width}
                 mapHeight={height}
                 radius={markerRadius}
                 clientToNormalized={clientToNormalized}
-                onOpen={setSelected}
+                onOpen={el => { if (survey) selectSurveyElement(el); else setSelected(el) }}
                 onMoved={(id, x, y) => {
                   const element = elements.find(el => el.id === id)
                   if (element) setPendingZone({ x, y, element })
@@ -362,7 +437,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
             </g>
           </svg>
 
-          <div className="map-controls">
+          {!survey && <div className="map-controls">
             <button className="map-desktop-control" onClick={() => setFiltersVisible(v => !v)}>
               {filtersVisible ? 'Nascondi filtri' : 'Mostra filtri'}
             </button>
@@ -370,7 +445,27 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
               {fullscreen ? 'Esci da schermo intero' : 'Schermo intero'}
             </button>
             <span>Zoom {Math.round(100 / zoomRatio)}%</span>
-          </div>
+          </div>}
+          {survey && <button className="survey-overview" onClick={() => selectSurveyZone('')}>
+            Vista generale
+          </button>}
+
+          {survey && surveyListOpen && !selected && !placing && <SurveyList
+            elements={elements} zones={zones} zoneId={surveyZone}
+            onSelect={selectSurveyElement} onClose={() => setSurveyListOpen(false)} />}
+          {survey && surveyHelp && <section className="survey-help" aria-label="Guida al sopralluogo">
+            <div className="survey-panel-heading"><h2>Come usare il sopralluogo</h2>
+              <button className="quiet-button" onClick={() => setSurveyHelp(false)}>Chiudi guida</button></div>
+            <ol>
+              <li>Scegli una zona per inquadrare i materiali.</li>
+              <li>Tocca un simbolo o apri Materiali per cercarlo.</li>
+              <li>Apri la scheda per leggere note e stato. Se puoi modificarlo, segna come pronto.</li>
+              <li>Per aggiungere materiale scegli Aggiungi, poi tocca la posizione e conferma.</li>
+            </ol>
+          </section>}
+          {survey && !placing && !selected && !surveyListOpen && <p className="survey-map-hint">
+            Tocca un materiale sulla mappa per consultarne i dettagli.
+          </p>}
           <div className="map-zoom-controls">
             <button
               onClick={zoomIn}
@@ -390,9 +485,9 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
           </div>
 
           {/* Pulsante "+ Aggiungi", sempre raggiungibile col pollice su mobile (§33) */}
-          {canEdit && !placing && (
+          {canEdit && !placing && (!survey || online) && (
             <button
-              onClick={() => setShowPicker(true)}
+              onClick={() => { if (survey) setSurveyListOpen(false); setShowPicker(true) }}
               className="absolute bottom-4 left-4 rounded-full bg-slate-800 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-slate-900"
             >
               + Aggiungi
@@ -434,7 +529,11 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
         <div className="element-picker-head"><strong>Elementi vicini</strong>
           <button className="quiet-button" onClick={() => setOpenGroup([])}>Chiudi</button></div>
         {elements.filter(e => openGroup.includes(e.id)).map(e => <button key={e.id} className="quiet-button"
-          onClick={() => { setSelected(e); setOpenGroup([]); focusPoint(e.x, e.y, 6) }}>
+          onClick={() => {
+            if (survey) selectSurveyElement(e)
+            else { setSelected(e); focusPoint(e.x, e.y, 6) }
+            setOpenGroup([])
+          }}>
           {e.name} · ×{e.quantity ?? 1}
         </button>)}
       </div>}
@@ -445,7 +544,12 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
         suggestion={suggestion?.kind ?? 'unsupported'} quantityEnabled={Boolean(pendingZone.placement && !split && !pendingZone.element)}
         onCancel={() => { setPendingZone(null); setSplit(null) }} onConfirm={confirmZone} />}
 
-      {selected && (
+      {survey && currentSelection && !fullDetails && <SurveyDetail element={currentSelection}
+        zoneName={zones.find(z => z.id === currentSelection.zone_id)?.name ?? 'Fuori zona'}
+        mayEdit={online && mayEdit(currentSelection)} saving={surveySaving}
+        onClose={() => setSelected(null)} onDetails={() => setFullDetails(true)}
+        onReady={() => { void markSurveyReady(currentSelection) }} />}
+      {selected && (!survey || fullDetails) && (
         <ElementDetailsPanel
           key={selected.id}
           canEdit={mayEdit(elements.find(e => e.id === selected.id) ?? selected)}
@@ -459,8 +563,13 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
           onRepositionSegment={() => {
             setSegmentEdit(selected); setPlacing({ category: selected.category, type: selected.type }); setSelected(null)
           }}
-          onClose={() => setSelected(null)}
-          onSave={(id, patch) => updateElement(id, patch)}
+          onClose={() => { setSelected(null); setFullDetails(false) }}
+          onSave={async (id, patch) => {
+            const saved = await updateElement(id, patch)
+            if (survey) setSurveyMessage(saved ? 'Scheda aggiornata.' :
+              'Salvataggio non riuscito. Verifica la connessione o ricarica per controllare eventuali modifiche.')
+            return saved
+          }}
           onDelete={async (id) => {
             if (await deleteElement(id)) setSelected(null)
           }}
