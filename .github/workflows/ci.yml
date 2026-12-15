@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ci/stregacontrol-check
+      - ci/stregacontrol-zones
   workflow_dispatch:
 
 permissions:
