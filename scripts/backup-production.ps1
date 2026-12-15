@@ -1,6 +1,9 @@
 # Run on Windows PowerShell 5.1 as the Windows user who will retain the backup.
 [CmdletBinding()]
-param([string]$PgBin = 'C:\Program Files\PostgreSQL\17\bin')
+param(
+  [string]$PgBin = 'C:\Program Files\PostgreSQL\17\bin',
+  [string]$DatabaseHost = ''
+)
 
 $ErrorActionPreference = 'Stop'
 $dump = Join-Path $PgBin 'pg_dump.exe'
@@ -10,14 +13,17 @@ if (!(Test-Path -LiteralPath $dump) -or !(Test-Path -LiteralPath $restore)) {
 }
 $project = 'ppfwesltxfeblmolsydt'
 Write-Host 'Use the Session pooler connection details from the StregaControl Supabase dashboard.'
-$server = Read-Host 'Database host'
+$server = $DatabaseHost
+if (!$server) { $server = Read-Host 'Database host' }
 if ($server -ne "db.$project.supabase.co" -and $server -notmatch '^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.pooler\.supabase\.com$') {
   throw 'Unexpected Supabase host.'
 }
-$port = Read-Host 'Port [5432]'
+$port = '5432'
+if (!$DatabaseHost) { $port = Read-Host 'Port [5432]' }
 if (!$port) { $port = '5432' }
 if ($port -ne '5432') { throw 'Use the session pooler port 5432.' }
-$user = Read-Host "Database user [postgres.$project]"
+$user = if ($server -like "db.*") { "postgres" } else { "postgres.$project" }
+if (!$DatabaseHost) { $user = Read-Host "Database user [$user]" }
 if (!$user) { $user = "postgres.$project" }
 if ($server -like 'db.*') {
   if ($user -ne 'postgres') { throw 'Use postgres for the direct connection.' }
