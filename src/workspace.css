@@ -167,3 +167,85 @@
   border-radius: 8px;
   padding: 8px;
 }
+
+
+.members-page .member-control {
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #73768f;
+  border-radius: 9px;
+  background: #1b1d2b;
+  color: #f3f4f6;
+  font-size: 15px;
+  line-height: 1.4;
+  color-scheme: dark;
+}
+.members-page .member-control::placeholder { color: #b7b8cb; opacity: 1; }
+.member-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid #45475d;
+}
+.member-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.members-page .member-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid #73768f;
+  border-radius: 9px;
+  background: #303348;
+  color: #f3f4f6;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.members-page .member-button:hover:not(:disabled) { background: #41445e; color: #fff; }
+.members-page .member-button-primary { background: #6d28d9; border-color: #a78bfa; color: #fff; }
+.members-page .member-button-primary:hover:not(:disabled) { background: #5b21b6; }
+.members-page .member-button-danger { background: #46232d; border-color: #e27a88; color: #ffe4e6; }
+.members-page .member-button-danger:hover:not(:disabled) { background: #622e3c; color: #fff; }
+.members-page .member-button:disabled { opacity: .65; cursor: not-allowed; }
+.members-page :is(.member-button, .member-control):focus-visible { outline: 2px solid #e0d7ff; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .member-row { align-items: flex-start; }
+  .member-row > .member-control, .member-actions { width: 100%; }
+  .member-actions .member-button { flex: 1 1 130px; }
+}
+
+/* Keep native inputs and menu options legible across browser themes. */
+.members-page .member-control {
+  background: #f5f3ff;
+  color: #201735;
+  border: 2px solid #a99ae0;
+  font-size: 16px;
+  font-weight: 600;
+  color-scheme: light;
+  opacity: 1;
+}
+.members-page .member-control::placeholder { color: #55486c; opacity: 1; font-weight: 400; }
+.members-page select.member-control option { background: #fff; color: #201735; }
+.member-search-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 240px);
+  gap: 12px;
+  max-width: 660px;
+}
+.member-search-tools label, .member-role-field { display: grid; gap: 6px; min-width: 0; }
+.member-search-tools label > span, .member-role-field > span {
+  color: #e4ddff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.member-role-field { min-width: 175px; }
+.members-page .member-control:focus-visible { outline: 3px solid #c4b5fd; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .member-search-tools { grid-template-columns: minmax(0, 1fr); }
+  .member-role-field { width: 100%; }
+}
