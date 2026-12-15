@@ -40,3 +40,9 @@ Comando da PowerShell nella cartella del repository
     .\scripts\backup-production.ps1
 
 Se i client si trovano altrove, passare -PgBin con la cartella bin corretta. Nessuna migrazione viene eseguita dallo script.
+
+## Esito aggiornato del rilascio database
+
+Il 15 dicembre 2026 la 0005 è stata riconciliata e le migrazioni 0006–0013 sono state applicate alla produzione dopo prova locale sul backup. Supabase ha assegnato versioni temporali proprie. Una correzione successiva ha ripristinato il carattere accentato nelle notifiche. Le query di verifica hanno confermato 2 mappe, 1 edizione, 3 zone, 8 POI e 1 admin. Le tabelle pubbliche hanno RLS attiva e nessun accesso diretto anonimo.
+
+Il ripristino locale ha usato riferimenti Auth di supporto e privilegi ricostruiti. Restano da verificare il ripristino completo Auth, la configurazione server Vercel, gli inviti e il frontend in produzione. Le sezioni precedenti descrivono la situazione prima del rilascio database.
