@@ -17,8 +17,11 @@ import { useFilters } from '@/filters/useFilters'
 import { FilterPanel } from '@/filters/FilterPanel'
 import { SearchBar } from '@/search/SearchBar'
 import { ZonePlacementDialog } from './ZonePlacementDialog'
+import { POLVERIGI_MAP_ID, ZONE_SHAPES } from './zoneShapes'
+import { suggestZone } from './zoneGeometry'
 
 interface MapViewProps {
+  baseMapId: string
   svgData: string
   zones: Zone[]
   editionLabel: string
@@ -28,7 +31,7 @@ interface MapViewProps {
   elementsApi: UseElementsResult
 }
 
-export default function MapView({ svgData, zones, editionLabel, elementsApi, canEdit, poi }: MapViewProps) {
+export default function MapView({ baseMapId, svgData, zones, editionLabel, elementsApi, canEdit, poi }: MapViewProps) {
   const { role, session } = useAuth()
   const [params, setParams] = useSearchParams()
   const { width, height, artwork } = useMemo(() => parseBaseMapSvg(svgData), [svgData])
@@ -69,6 +72,7 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
     } catch { setNotice('Schermo intero non disponibile su questo dispositivo.') }
   }
   const [showPoi, setShowPoi] = useState(true)
+  const [showBoundaries, setShowBoundaries] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
 
   // Dimensione dinamica dei marker (richiesta esplicita): restano leggibili
@@ -111,9 +115,11 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
     if (match) { setSelected(match); focusPoint(match.x, match.y); setParams({}, { replace: true }) }
   }, [elements, params, setParams, focusPoint])
   const mayEdit = (el: MapElement) => canEdit && (role !== 'collaborator' || el.assigned_to === session?.user.id)
+  const suggestion = pendingZone ? suggestZone(baseMapId, pendingZone.x, pendingZone.y) : null
+  const suggestedZone = suggestion?.kind === 'zone'
+    ? zones.find(z => z.name.toLocaleLowerCase('it') === suggestion.name.toLocaleLowerCase('it'))?.id
+    : undefined
 
-  // Alla creazione assegniamo automaticamente la zona piu' vicina al punto
-  // toccato (§18, §22): resta comunque modificabile a mano nella scheda.
   function handleMapPointerUp(e: ReactPointerEvent<SVGSVGElement>) {
     handlePointerUp(e)
     if (!placing) return
@@ -169,6 +175,9 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
           }}>Nuove modifiche · Ricarica</button>}
           <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={showPoi}
             onChange={e => setShowPoi(e.target.checked)} /> POI</label>
+          {baseMapId === POLVERIGI_MAP_ID && <label className="flex items-center gap-1 text-xs">
+            <input type="checkbox" checked={showBoundaries} onChange={e => setShowBoundaries(e.target.checked)} /> Confini
+          </label>}
           <SaveStatusBadge status={saveStatus} />
           <button
             onClick={() => setShowFilters(true)}
@@ -234,6 +243,14 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
           >
             {/* Livello 0: base cartografica fissa (§7, §39) */}
             <g>{artwork}</g>
+            {showBoundaries && baseMapId === POLVERIGI_MAP_ID && <g pointerEvents="none" aria-hidden="true">
+              {Object.entries(ZONE_SHAPES).map(([name, points]) => {
+                const color = ({ Borgo: '#2563eb', Roccolo: '#7c3aed', Piazza: '#ca8a04' } as Record<string, string>)[name]
+                return <polygon key={name} points={points.map(([x, y]) => `${x * width},${y * height}`).join(' ')}
+                  fill={color} fillOpacity={0.12} stroke={color} strokeWidth={markerRadius * 0.18}
+                  strokeLinejoin="round" />
+              })}
+            </g>}
 
             {/* Livelli 3-6: allestimento / elettrico / audio / luci, filtrati
                 per categoria/zona/ricerca (§21-24, §39) */}
@@ -341,7 +358,8 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi, can
 
       {pendingZone && <ZonePlacementDialog
         name={pendingZone.element?.name ?? getTypeDef(pendingZone.placement!.category, pendingZone.placement!.type)?.label ?? 'Elemento'}
-        zones={zones} initialZoneId={pendingZone.element?.zone_id ?? null}
+        zones={zones} initialZoneId={suggestedZone ?? null}
+        suggestion={suggestion?.kind ?? 'unsupported'}
         onCancel={() => setPendingZone(null)} onConfirm={confirmZone} />}
 
       {selected && (
