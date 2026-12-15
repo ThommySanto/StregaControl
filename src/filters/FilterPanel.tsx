@@ -1,6 +1,7 @@
 import type { Zone } from '@/types'
 import { CATEGORY_DEFS } from '@/elements/catalog'
 import type { UseFiltersResult } from './useFilters'
+import { TypeIcon } from '@/elements/icons'
 
 interface FilterPanelProps {
   zones: Zone[]
@@ -57,7 +58,11 @@ export function FilterPanel({ zones, filters, onClose }: FilterPanelProps) {
                     onChange={() => toggleCategory(c.value)}
                     className="h-4 w-4 rounded border-gray-300"
                   />
-                  <span>{c.icon}</span>
+                  <span className="filter-icon" style={{ background: c.dot }}>
+                    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+                      <g transform="translate(12 12)"><TypeIcon type="" category={c.value} size={16} /></g>
+                    </svg>
+                  </span>
                   <span>{c.label}</span>
                 </label>
                 {/* Contatore cliccabile: isola la categoria (§23) */}
