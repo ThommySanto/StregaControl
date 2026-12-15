@@ -81,6 +81,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
   const [showPoi, setShowPoi] = useState(true)
   const [showBoundaries, setShowBoundaries] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
+  const [viewShortcut, setViewShortcut] = useState<string | null>('all')
 
   // Dimensione dinamica dei marker (richiesta esplicita): restano leggibili
   // a schermo a qualunque livello di zoom, ma si ingrandiscono un po'
@@ -118,6 +119,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
     if (!id) return
     const match = elements.find(e => e.id === id)
     if (match) {
+      setViewShortcut(null)
       enableCategory(match.category); setActiveZoneId(null); setQuery('')
       setSelected(match); focusPoint(match.x, match.y); setParams({}, { replace: true })
     }
@@ -183,7 +185,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
           <SearchBar query={filters.query} onChange={filters.setQuery} />
           {filters.query.trim() && <div className="map-search-results" aria-label="Risultati ricerca">
             {filters.filteredElements.length ? filters.filteredElements.slice(0, 8).map(el =>
-              <button key={el.id} onClick={() => { setSelected(el); focusPoint(el.x, el.y); filters.setQuery('') }}>
+              <button key={el.id} onClick={() => { setViewShortcut(null); setSelected(el); focusPoint(el.x, el.y); filters.setQuery('') }}>
                 {el.name} <small>{el.category}</small>
               </button>) : <p>Nessun elemento trovato</p>}
           </div>}
@@ -220,9 +222,10 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
             Filtri
           </button>
           {/* Preset di vista (§9, §51): spostano la vista, non filtrano il contenuto */}
-          <div className="flex gap-1 overflow-x-auto">
+          <div className="map-view-shortcuts" role="group" aria-label="Inquadra una zona">
             <button
-              onClick={resetView}
+              onClick={() => { resetView(); setViewShortcut('all') }}
+              aria-pressed={viewShortcut === 'all'}
               className="map-view-shortcut"
             >
               Tutta la festa
@@ -230,7 +233,8 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
             {zones.map((zone) => (
               <button
                 key={zone.id}
-                onClick={() => goToZone(zone)}
+                onClick={() => { goToZone(zone); setViewShortcut(zone.id) }}
+                aria-pressed={viewShortcut === zone.id}
                 className="map-view-shortcut"
               >
                 {zone.name}
@@ -267,6 +271,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
               WebkitUserSelect: 'none',
             }}
             onPointerDown={e => {
+              setViewShortcut(null)
               if (placing) {
                 placementPointers.current.add(e.pointerId)
                 placementStart.current = placementPointers.current.size === 1
@@ -277,7 +282,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
             onPointerMove={handlePointerMove}
             onPointerUp={handleMapPointerUp}
             onPointerCancel={e => { placementStart.current = null; placementPointers.current.delete(e.pointerId); handlePointerUp(e) }}
-            onWheel={handleWheel}
+            onWheel={e => { setViewShortcut(null); handleWheel(e) }}
           >
             {/* Livello 0: base cartografica fissa (§7, §39) */}
             <g>{artwork}</g>

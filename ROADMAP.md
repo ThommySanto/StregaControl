@@ -90,3 +90,13 @@ Piano e checklist in [Catalogo materiali](CATALOGO_MATERIALI_PIANO.md). Implemen
 ## Edizioni e password
 
 [Correzioni edizioni e password](CORREZIONI_EDIZIONI_PASSWORD.md) raccoglie la procedura e lo stato del collaudo.
+
+## Collaudo di usabilità senza GPS
+
+- [x] Percorsi principali verificati nel browser integrato con account amministratore e edizione di collaudo.
+- [x] Evidenziata la vista selezionata sulla mappa e resa più ampia l'area dei comandi su mobile.
+- [x] Inventario adattato a schede su schermi stretti, con conteggio dei risultati e azzeramento filtri.
+- [x] Build TypeScript/Vite, lint e test automatici eseguiti.
+- [ ] Verificare visivamente le correzioni su dispositivi mobili reali.
+- [ ] Collaudare con sessioni di tutti i ruoli e con un salvataggio nell'edizione di prova.
+- [ ] Calibrazione GPS sul posto a Polverigi, fuori da questo collaudo.
