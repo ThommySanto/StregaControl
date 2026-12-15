@@ -206,7 +206,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
           <div className="flex gap-1 overflow-x-auto">
             <button
               onClick={resetView}
-              className="whitespace-nowrap rounded-full border border-gray-300 px-3 py-1 text-xs font-medium hover:bg-gray-50"
+              className="map-view-shortcut"
             >
               Tutta la festa
             </button>
@@ -214,7 +214,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
               <button
                 key={zone.id}
                 onClick={() => goToZone(zone)}
-                className="whitespace-nowrap rounded-full border border-gray-300 px-3 py-1 text-xs font-medium hover:bg-gray-50"
+                className="map-view-shortcut"
               >
                 {zone.name}
               </button>
@@ -343,11 +343,11 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
             </button>
             <span>Zoom {Math.round(100 / zoomRatio)}%</span>
           </div>
-          <div className="absolute bottom-4 right-4 flex flex-col overflow-hidden rounded-lg border border-gray-300 bg-white shadow-sm">
+          <div className="map-zoom-controls">
             <button
               onClick={zoomIn}
               aria-label="Zoom avanti"
-              className="px-3 py-2 text-lg leading-none hover:bg-gray-50"
+              className="map-zoom-button"
             >
               +
             </button>
@@ -355,7 +355,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
             <button
               onClick={zoomOut}
               aria-label="Zoom indietro"
-              className="px-3 py-2 text-lg leading-none hover:bg-gray-50"
+              className="map-zoom-button"
             >
               –
             </button>
