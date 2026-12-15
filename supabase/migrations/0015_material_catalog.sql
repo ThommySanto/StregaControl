@@ -69,11 +69,11 @@ begin
   dx := case when greatest(src.x,coalesce(src.end_x,src.x)) <= 0.98 then 0.02 else -0.02 end;
   dy := case when greatest(src.y,coalesce(src.end_y,src.y)) <= 0.98 then 0.02 else -0.02 end;
   perform set_config('stregacontrol.operation','duplicate',true);
-  insert into public.elements(edition_id,zone_id,category,type,name,notes,x,y,quantity,end_x,end_y)
+  insert into public.elements(edition_id,zone_id,category,type,name,notes,x,y,quantity,end_x,end_y,status,assigned_to)
     values(src.edition_id,src.zone_id,src.category,src.type,src.name,src.notes,
       greatest(0,least(1,src.x+dx)),greatest(0,least(1,src.y+dy)),src.quantity,
       case when src.end_x is not null then greatest(0,least(1,src.end_x+dx)) end,
-      case when src.end_y is not null then greatest(0,least(1,src.end_y+dy)) end)
+      case when src.end_y is not null then greatest(0,least(1,src.end_y+dy)) end,src.status,src.assigned_to)
     returning * into result;
   return result;
 end $$;

@@ -90,7 +90,8 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
   const MAX_MARKER_PX = 20
   const targetScreenPx = MAX_MARKER_PX - (MAX_MARKER_PX - MIN_MARKER_PX) * zoomRatio
   const markerRadius = (targetScreenPx * viewBox.w) / containerWidthPx
-  const markerGroups = useMemo(() => groupMaterials(filters.filteredElements, width, height, markerRadius * 2.7),
+  const markerGroups = useMemo(() => groupMaterials(filters.filteredElements.filter(el =>
+    el.type !== 'passacavi' || el.end_x == null || el.end_y == null), width, height, markerRadius * 2.7),
     [filters.filteredElements, markerRadius, width, height])
 
   // Flusso di aggiunta elemento (§17): showPicker = scelta categoria/tipo,
@@ -263,6 +264,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
           >
             {/* Livello 0: base cartografica fissa (§7, §39) */}
             <g>{artwork}</g>
+            <g pointerEvents={placing ? 'none' : undefined}>
             {filters.filteredElements.filter(el => el.type === 'passacavi' && el.end_x != null && el.end_y != null)
               .map(el => <g key={'segment-' + el.id} role="button" tabIndex={0} aria-label={'Passacavi ' + el.name}
                 onPointerDown={e => e.stopPropagation()} onPointerUp={e => { e.stopPropagation(); setSelected(el) }}
@@ -274,6 +276,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
                 <line x1={el.x * width} y1={el.y * height} x2={el.end_x! * width} y2={el.end_y! * height}
                   stroke="transparent" strokeWidth={markerRadius * 1.6} />
               </g>)}
+            </g>
             {segmentStart && <circle cx={segmentStart.x * width} cy={segmentStart.y * height}
               r={markerRadius * .6} fill="#f59e0b" stroke="white" pointerEvents="none" />}
             {pendingZone?.end_x != null && pendingZone.end_y != null &&
@@ -297,6 +300,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
               <text textAnchor="middle" dominantBaseline="central" fontSize={markerRadius} fill="white">P</text>
               <title>{p.name}{p.opening_hours ? ' · ' + p.opening_hours : ''}</title>
             </g>)}
+            <g pointerEvents={placing ? 'none' : undefined}>
             {markerGroups.map((group) => {
               if (group.length > 1) {
                 const x = group.reduce((sum, el) => sum + el.x, 0) / group.length
@@ -327,6 +331,7 @@ export default function MapView({ baseMapId, svgData, zones, editionLabel, eleme
                 }}
               />
             })}
+            </g>
           </svg>
 
           <div className="map-controls">
