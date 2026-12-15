@@ -22,6 +22,8 @@ export interface Zone {
 }
 
 export interface Poi {
+  opening_hours: string | null
+  updated_at: string
   id: string
   edition_id: string
   zone_id: string | null
@@ -33,6 +35,8 @@ export interface Poi {
 }
 
 export interface MapElement {
+  status: OrganizationStatus
+  assigned_to: string | null
   id: string
   edition_id: string
   zone_id: string | null
@@ -45,4 +49,10 @@ export interface MapElement {
   quantity: number | null
   created_at: string
   updated_at: string
+}
+
+export type OrganizationStatus = 'da_valutare' | 'pianificato' | 'confermato' | 'pronto' | 'completato' | 'annullato'
+export const STATUS_LABELS: Record<OrganizationStatus, string> = {
+  da_valutare: 'Da valutare', pianificato: 'Pianificato', confermato: 'Confermato',
+  pronto: 'Pronto', completato: 'Completato', annullato: 'Annullato',
 }

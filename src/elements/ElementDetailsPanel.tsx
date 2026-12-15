@@ -1,27 +1,40 @@
+import { ElementComments } from '@/organization/ElementComments'
+import { useEffect } from 'react'
+import { useAuth } from '@/auth/AuthContext'
+import { supabase } from '@/db/supabaseClient'
+import { STATUS_LABELS, type OrganizationStatus } from '@/types'
 import { useState } from 'react'
 import type { MapElement, Zone } from '@/types'
 import { getCategoryDef, getTypeDef } from './catalog'
 
 interface ElementDetailsPanelProps {
+  canEdit: boolean
   element: MapElement
   zones: Zone[]
   onClose: () => void
   onSave: (
     id: string,
-    patch: { name: string; notes: string | null; quantity: number | null; zone_id: string | null },
-  ) => void
+    patch: { name: string; notes: string | null; quantity: number | null; zone_id: string | null; status: OrganizationStatus; assigned_to: string | null },
+  ) => Promise<boolean>
   onDelete: (id: string) => void
   onDuplicate: (id: string) => void
 }
 
 export function ElementDetailsPanel({
   element,
+  canEdit,
   zones,
   onClose,
   onSave,
   onDelete,
   onDuplicate,
 }: ElementDetailsPanelProps) {
+  const { role } = useAuth()
+  const canAssign = role === 'admin' || role === 'organizer'
+  const [status, setStatus] = useState(element.status ?? 'da_valutare')
+  const [assignee, setAssignee] = useState(element.assigned_to ?? '')
+  const [members, setMembers] = useState<{ user_id: string; email: string }[]>([])
+  const [memberError, setMemberError] = useState(false)
   const categoryDef = getCategoryDef(element.category)
   const typeDef = getTypeDef(element.category, element.type)
 
@@ -32,25 +45,44 @@ export function ElementDetailsPanel({
   const [zoneId, setZoneId] = useState<string | null>(element.zone_id)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
-  function handleSave() {
-    onSave(element.id, {
+  const [validationError, setValidationError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    if (canAssign && editing) void supabase.rpc('organizational_members').then(({ data, error }) => {
+      if (!cancelled) { setMembers(data ?? []); setMemberError(Boolean(error)) }
+    })
+    return () => { cancelled = true }
+  }, [canAssign, editing])
+
+  async function handleSave() {
+    const n = Number(quantity)
+    if (typeDef?.hasQuantity && quantity.trim() && (!Number.isSafeInteger(n) || n < 1 || n > 100000)) {
+      setValidationError('Inserisci una quantità intera tra 1 e 100000.')
+      return
+    }
+    setValidationError(null)
+    const saved = await onSave(element.id, {
       name: name.trim() || (typeDef?.label ?? categoryDef.label),
       notes: notes.trim() || null,
       quantity: typeDef?.hasQuantity && quantity.trim() ? Number(quantity) : null,
       zone_id: zoneId,
+      status,
+      assigned_to: assignee || null,
     })
-    setEditing(false)
+    if (saved) setEditing(false)
   }
 
   const zoneName = zones.find((z) => z.id === element.zone_id)?.name ?? '—'
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 rounded-t-2xl border-t border-gray-200 bg-white p-4 shadow-xl sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-80 sm:rounded-2xl sm:border">
+    <div className="fixed max-h-[85dvh] overflow-y-auto text-gray-900 inset-x-0 bottom-0 z-30 rounded-t-2xl border-t border-gray-200 bg-white p-4 shadow-xl sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-80 sm:rounded-2xl sm:border">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-xl">{typeDef?.icon ?? categoryDef.icon}</span>
           {editing ? (
             <input
+              maxLength={200}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="rounded border border-gray-300 px-2 py-1 text-sm font-medium"
@@ -114,9 +146,25 @@ export function ElementDetailsPanel({
       )}
 
       <div className="mt-3">
+        <label className="text-xs font-medium text-gray-600">Stato</label>
+        {editing ? <select aria-label="Stato" value={status} onChange={e => setStatus(e.target.value as OrganizationStatus)}
+          className="block w-full rounded border p-1 text-sm">
+          {Object.entries(STATUS_LABELS).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+        </select> : <p className="text-sm">{STATUS_LABELS[element.status] ?? 'Da valutare'}</p>}
+      </div>
+      {canAssign && <div className="mt-3">
+        <label className="text-xs font-medium text-gray-600">Responsabile</label>
+        {editing ? <select aria-label="Responsabile" value={assignee} onChange={e => setAssignee(e.target.value)}
+          className="block w-full rounded border p-1 text-sm">
+          <option value="">Nessuno</option>{members.map(m => <option key={m.user_id} value={m.user_id}>{m.email}</option>)}
+        </select> : <p className="text-sm">{element.assigned_to ? 'Assegnato' : 'Nessuno'}</p>}
+        {memberError && editing && <p role="alert" className="text-red-700">Elenco responsabili non disponibile.</p>}
+      </div>}
+      <div className="mt-3">
         <label className="text-xs font-medium text-gray-600">Note</label>
         {editing ? (
           <textarea
+            maxLength={5000}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
@@ -128,7 +176,8 @@ export function ElementDetailsPanel({
         )}
       </div>
 
-      {confirmingDelete ? (
+      {validationError && <p role="alert" className="mt-2 text-sm text-red-700">{validationError}</p>}
+      {!canEdit ? null : confirmingDelete ? (
         <div className="mt-4 rounded-lg bg-red-50 p-2.5">
           <p className="text-xs text-red-700">Eliminare definitivamente questo elemento?</p>
           <div className="mt-2 flex gap-2">
@@ -157,7 +206,12 @@ export function ElementDetailsPanel({
                 Salva
               </button>
               <button
-                onClick={() => setEditing(false)}
+                onClick={() => {
+                  setName(element.name); setNotes(element.notes ?? '')
+                  setQuantity(element.quantity == null ? '' : String(element.quantity))
+                  setZoneId(element.zone_id); setStatus(element.status); setAssignee(element.assigned_to ?? '')
+                  setEditing(false)
+                }}
                 className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium hover:bg-gray-50"
               >
                 Annulla
@@ -187,6 +241,7 @@ export function ElementDetailsPanel({
           )}
         </div>
       )}
+      <ElementComments key={element.id} id={element.id} />
     </div>
   )
 }

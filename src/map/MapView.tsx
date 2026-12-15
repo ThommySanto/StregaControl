@@ -1,7 +1,10 @@
+import { useAuth } from '@/auth/AuthContext'
+import { useSearchParams } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
 import { useMemo, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import type { MapElement, Zone } from '@/types'
+import type { MapElement, Zone, Poi } from '@/types'
 import { parseBaseMapSvg } from './parseSvg'
 import { useMapViewport } from './useMapViewport'
 import type { UseElementsResult } from '@/elements/useElements'
@@ -19,11 +22,15 @@ interface MapViewProps {
   zones: Zone[]
   editionLabel: string
   editionId: string
+  poi: Poi[]
+  canEdit: boolean
   elementsApi: UseElementsResult
 }
 
-export default function MapView({ svgData, zones, editionLabel, elementsApi }: MapViewProps) {
-  const { width, height, innerMarkup } = useMemo(() => parseBaseMapSvg(svgData), [svgData])
+export default function MapView({ svgData, zones, editionLabel, elementsApi, canEdit, poi }: MapViewProps) {
+  const { role, session } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const { width, height, artwork } = useMemo(() => parseBaseMapSvg(svgData), [svgData])
 
   const {
     viewBox,
@@ -33,6 +40,7 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi }: M
     handlePointerUp,
     handleWheel,
     goToZone,
+    focusPoint,
     resetView,
     zoomIn,
     zoomOut,
@@ -43,6 +51,23 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi }: M
     elementsApi
 
   const filters = useFilters(elements, zones)
+  const mapContainer = useRef<HTMLDivElement>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [filtersVisible, setFiltersVisible] = useState(true)
+  useEffect(() => {
+    const sync = () => setFullscreen(document.fullscreenElement === mapContainer.current)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else if (mapContainer.current?.requestFullscreen) await mapContainer.current.requestFullscreen()
+      else setNotice('Schermo intero non disponibile su questo dispositivo.')
+    } catch { setNotice('Schermo intero non disponibile su questo dispositivo.') }
+  }
+  const [showPoi, setShowPoi] = useState(true)
   const [showFilters, setShowFilters] = useState(false)
 
   // Dimensione dinamica dei marker (richiesta esplicita): restano leggibili
@@ -58,12 +83,29 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi }: M
   const MAX_MARKER_PX = 20
   const targetScreenPx = MAX_MARKER_PX - (MAX_MARKER_PX - MIN_MARKER_PX) * zoomRatio
   const markerRadius = (targetScreenPx * viewBox.w) / containerWidthPx
+  const markerGroups = useMemo(() => {
+    const cells = new Map<string, MapElement[]>()
+    const cell = markerRadius * 3
+    for (const el of filters.filteredElements) {
+      const key = Math.floor(el.x * width / cell) + ':' + Math.floor(el.y * height / cell)
+      const group = cells.get(key) ?? []
+      group.push(el); cells.set(key, group)
+    }
+    return Array.from(cells.values()).flatMap(group => zoomRatio < 0.12 ? group.map(el => [el]) : [group])
+  }, [filters.filteredElements, markerRadius, width, height, zoomRatio])
 
   // Flusso di aggiunta elemento (§17): showPicker = scelta categoria/tipo,
   // placing = in attesa di un tap sulla mappa per posizionarlo.
   const [showPicker, setShowPicker] = useState(false)
   const [placing, setPlacing] = useState<PendingPlacement | null>(null)
   const [selected, setSelected] = useState<MapElement | null>(null)
+  useEffect(() => {
+    const id = params.get('elemento')
+    if (!id) return
+    const match = elements.find(e => e.id === id)
+    if (match) { setSelected(match); focusPoint(match.x, match.y); setParams({}, { replace: true }) }
+  }, [elements, params, setParams, focusPoint])
+  const mayEdit = (el: MapElement) => canEdit && (role !== 'collaborator' || el.assigned_to === session?.user.id)
 
   // Alla creazione assegniamo automaticamente la zona piu' vicina al punto
   // toccato (§18, §22): resta comunque modificabile a mano nella scheda.
@@ -86,7 +128,7 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi }: M
     if (!placing) return
     const { x, y } = clientToNormalized(e.clientX, e.clientY)
     const typeDef = getTypeDef(placing.category, placing.type)
-    createElement({
+    void createElement({
       category: placing.category,
       type: placing.type,
       name: typeDef?.label ?? placing.type,
@@ -100,7 +142,7 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi }: M
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col text-gray-900">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-2">
         <div>
           <Link to="/" className="block text-xs text-gray-400 hover:underline">
@@ -114,6 +156,13 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi }: M
         </div>
 
         <div className="flex items-center gap-2">
+          {elementsApi.stale && <button className="rounded bg-amber-100 px-2 py-1 text-xs" onClick={() => {
+            if (window.confirm('Ricaricare gli elementi? Le modifiche non salvate saranno chiuse.')) {
+              setSelected(null); elementsApi.refresh()
+            }
+          }}>Nuove modifiche · Ricarica</button>}
+          <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={showPoi}
+            onChange={e => setShowPoi(e.target.checked)} /> POI</label>
           <SaveStatusBadge status={saveStatus} />
           <button
             onClick={() => setShowFilters(true)}
@@ -145,11 +194,12 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi }: M
       <div className="relative flex flex-1 overflow-hidden">
         {/* Sidebar filtri: sempre visibile da tablet in su (§32); su mobile
             e' un pannello a comparsa (§33), aperto dal pulsante "Filtri". */}
-        <aside className="hidden w-56 shrink-0 overflow-y-auto border-r border-gray-200 bg-white p-3 sm:block">
+        {filtersVisible && <aside className="hidden w-56 shrink-0 overflow-y-auto border-r border-gray-200 bg-white p-3 sm:block">
           <FilterPanel zones={zones} filters={filters} />
-        </aside>
+        </aside>}
 
         <div
+          ref={mapContainer}
           className="relative flex-1 touch-none overflow-hidden bg-gray-100"
           style={{
             touchAction: 'none',
@@ -174,14 +224,34 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi }: M
             onWheel={handleWheel}
           >
             {/* Livello 0: base cartografica fissa (§7, §39) */}
-            <g dangerouslySetInnerHTML={{ __html: innerMarkup }} />
+            <g>{artwork}</g>
 
             {/* Livelli 3-6: allestimento / elettrico / audio / luci, filtrati
                 per categoria/zona/ricerca (§21-24, §39) */}
-            {filters.filteredElements.map((el) => (
-              <ElementMarker
+            {showPoi && poi.map(p => <g key={p.id} transform={`translate(${p.x * width}, ${p.y * height})`}>
+              <circle r={markerRadius} fill="#0F766E" stroke="white" strokeWidth={markerRadius * 0.15} />
+              <text textAnchor="middle" dominantBaseline="central" fontSize={markerRadius} fill="white">P</text>
+              <title>{p.name}{p.opening_hours ? ' · ' + p.opening_hours : ''}</title>
+            </g>)}
+            {markerGroups.map((group) => {
+              if (group.length > 1) {
+                const x = group.reduce((sum, el) => sum + el.x, 0) / group.length
+                const y = group.reduce((sum, el) => sum + el.y, 0) / group.length
+                const open = () => focusPoint(x, y, Math.min(12, 2 / zoomRatio))
+                return <g key={'group-' + group[0].id} transform={`translate(${x * width} ${y * height})`}
+                  role="button" tabIndex={0} aria-label={`Apri gruppo di ${group.length} elementi`}
+                  onPointerDown={e => e.stopPropagation()} onPointerUp={e => { e.stopPropagation(); open() }}
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } }}>
+                  <circle r={markerRadius * 1.2} fill="#242638" stroke="white" strokeWidth={markerRadius * 0.15} />
+                  <text textAnchor="middle" dominantBaseline="central" fontSize={markerRadius} fill="white">{group.length}</text>
+                </g>
+              }
+              const el = group[0]
+              return <ElementMarker
                 key={el.id}
                 element={el}
+                selected={selected?.id === el.id}
+                canEdit={mayEdit(el)}
                 mapWidth={width}
                 mapHeight={height}
                 radius={markerRadius}
@@ -189,9 +259,18 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi }: M
                 onOpen={setSelected}
                 onMoved={(id, x, y) => updateElement(id, { x, y })}
               />
-            ))}
+            })}
           </svg>
 
+          <div className="absolute left-3 top-3 flex flex-wrap gap-2">
+            <button className="hidden rounded bg-white px-3 py-2 text-sm shadow sm:block" onClick={() => setFiltersVisible(v => !v)}>
+              {filtersVisible ? 'Nascondi filtri' : 'Mostra filtri'}
+            </button>
+            <button className="rounded bg-white px-3 py-2 text-sm shadow" onClick={toggleFullscreen}>
+              {fullscreen ? 'Esci da schermo intero' : 'Schermo intero'}
+            </button>
+            <span className="rounded bg-white px-3 py-2 text-sm shadow">Zoom {Math.round(100 / zoomRatio)}%</span>
+          </div>
           <div className="absolute bottom-4 right-4 flex flex-col overflow-hidden rounded-lg border border-gray-300 bg-white shadow-sm">
             <button
               onClick={zoomIn}
@@ -211,7 +290,7 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi }: M
           </div>
 
           {/* Pulsante "+ Aggiungi", sempre raggiungibile col pollice su mobile (§33) */}
-          {!placing && (
+          {canEdit && !placing && (
             <button
               onClick={() => setShowPicker(true)}
               className="absolute bottom-4 left-4 rounded-full bg-slate-800 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-slate-900"
@@ -222,6 +301,9 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi }: M
         </div>
       </div>
 
+      {notice && <div role="status" className="fixed bottom-4 right-4 z-40 rounded bg-slate-800 p-3 text-white">
+        {notice} <button className="underline" onClick={() => setNotice('')}>Chiudi</button>
+      </div>}
       {showFilters && (
         <div className="fixed inset-0 z-30 flex items-end bg-black/30 sm:hidden" onClick={() => setShowFilters(false)}>
           <div
@@ -247,13 +329,14 @@ export default function MapView({ svgData, zones, editionLabel, elementsApi }: M
 
       {selected && (
         <ElementDetailsPanel
+          key={selected.id}
+          canEdit={mayEdit(elements.find(e => e.id === selected.id) ?? selected)}
           element={elements.find((e) => e.id === selected.id) ?? selected}
           zones={zones}
           onClose={() => setSelected(null)}
           onSave={(id, patch) => updateElement(id, patch)}
-          onDelete={(id) => {
-            deleteElement(id)
-            setSelected(null)
+          onDelete={async (id) => {
+            if (await deleteElement(id)) setSelected(null)
           }}
           onDuplicate={(id) => {
             duplicateElement(id)

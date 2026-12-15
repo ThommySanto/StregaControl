@@ -109,6 +109,12 @@ export function useMapViewport(mapWidth: number, mapHeight: number) {
     [zoomAtPoint],
   )
 
+  const focusPoint = useCallback((x: number, y: number, scale = 4) => {
+    const w = Math.min(viewBoxRef.current.w, mapWidth / scale)
+    const h = w * aspect
+    setViewBox({ x: x * mapWidth - w / 2, y: y * mapHeight - h / 2, w, h })
+  }, [mapWidth, mapHeight, aspect, setViewBox])
+
   const zoomIn = useCallback(() => zoomFromCenter(BUTTON_ZOOM_FACTOR), [zoomFromCenter])
   const zoomOut = useCallback(() => zoomFromCenter(1 / BUTTON_ZOOM_FACTOR), [zoomFromCenter])
 
@@ -243,6 +249,7 @@ export function useMapViewport(mapWidth: number, mapHeight: number) {
     handlePointerUp,
     handleWheel,
     goToZone,
+    focusPoint,
     resetView,
     zoomIn,
     zoomOut,

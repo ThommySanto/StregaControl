@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/db/supabaseClient'
-import type { Category, MapElement } from '@/types'
+import type { Category, MapElement, OrganizationStatus } from '@/types'
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
-
 export interface NewElementInput {
+  status?: OrganizationStatus
+  assigned_to?: string | null
   category: Category
   type: string
   name: string
@@ -14,146 +15,130 @@ export interface NewElementInput {
   zone_id: string | null
   quantity: number | null
 }
-
-// Gestisce gli elementi (allestimento/elettrico/audio/luci) di un'edizione:
-// caricamento, creazione, modifica (inclusi spostamenti), eliminazione,
-// duplicazione (§46). Aggiorna subito lo stato locale ("ottimistico") cosi'
-// la mappa resta fluida (§52), e mostra sempre un indicatore di salvataggio
-// comprensibile invece di fallire in silenzio (§34, §44).
 export type UseElementsResult = ReturnType<typeof useElements>
 
 export function useElements(editionId: string | null) {
+  const [revision, setRevision] = useState(0)
+  const [stale, setStale] = useState(false)
   const [elements, setElements] = useState<MapElement[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
-  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const busy = useRef(new Set<string>())
+  const pending = useRef(0)
 
-  const flashSaved = useCallback(() => {
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+
+  const start = useCallback(() => {
+    pending.current += 1
+    if (timer.current) clearTimeout(timer.current)
+    setSaveStatus('saving')
+  }, [])
+  const finish = useCallback((ok: boolean) => {
+    pending.current = Math.max(0, pending.current - 1)
+    if (!ok) { setSaveStatus('error'); return }
+    if (pending.current) return
     setSaveStatus('saved')
-    if (savedTimer.current) clearTimeout(savedTimer.current)
-    savedTimer.current = setTimeout(() => setSaveStatus('idle'), 1800)
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => setSaveStatus('idle'), 1800)
   }, [])
 
   useEffect(() => {
-    if (!editionId) return
     let cancelled = false
-
+    setElements([])
+    setStale(false)
+    setLoadError(null)
+    if (!editionId) { setLoading(false); return }
+    setLoading(true)
     async function load() {
-      setLoading(true)
-      setLoadError(null)
-      const { data, error } = await supabase
-        .from('elements')
-        .select('*')
-        .eq('edition_id', editionId)
-        .order('created_at')
-
+      const { data, error } = await supabase.from('elements').select('*')
+        .eq('edition_id', editionId!).order('created_at')
       if (cancelled) return
-      if (error) {
-        setLoadError('Impossibile caricare gli elementi. Controlla la connessione e riprova.')
-        setLoading(false)
-        return
-      }
-      setElements((data as MapElement[]) ?? [])
+      if (error) setLoadError('Impossibile caricare gli elementi. Riprova.')
+      else setElements((data as MapElement[]) ?? [])
       setLoading(false)
     }
+    void load()
+    return () => { cancelled = true }
+  }, [editionId, revision])
 
-    load()
-    return () => {
-      cancelled = true
+  useEffect(() => {
+    if (!editionId || loading || loadError) return
+    let cancelled = false
+    const signature = (rows: { id: string; updated_at: string }[]) =>
+      rows.map(row => row.id + ':' + row.updated_at).sort().join('|')
+    async function check() {
+      if (document.visibilityState !== 'visible') return
+      const { data, error } = await supabase.from('elements').select('id,updated_at').eq('edition_id', editionId)
+      if (!cancelled && !error && signature(data ?? []) !== signature(elements)) setStale(true)
     }
-  }, [editionId])
+    const timerId = setInterval(() => { void check() }, 30000)
+    return () => { cancelled = true; clearInterval(timerId) }
+  }, [editionId, elements, loading, loadError])
 
-  const createElement = useCallback(
-    async (input: NewElementInput): Promise<MapElement | null> => {
-      if (!editionId) return null
-      setSaveStatus('saving')
-      const { data, error } = await supabase
-        .from('elements')
-        .insert({ edition_id: editionId, ...input })
-        .select()
-        .single()
+  const createElement = useCallback(async (input: NewElementInput): Promise<MapElement | null> => {
+    if (!editionId) return null
+    start()
+    try {
+      const { data, error } = await supabase.from('elements')
+        .insert({ ...input, edition_id: editionId }).select('*').single()
+      if (error || !data) { finish(false); return null }
+      const row = data as MapElement
+      setElements(prev => [...prev, row])
+      finish(true)
+      return row
+    } catch { finish(false); return null }
+  }, [editionId, start, finish])
 
-      if (error || !data) {
-        setSaveStatus('error')
-        return null
-      }
-      setElements((prev) => [...prev, data as MapElement])
-      flashSaved()
-      return data as MapElement
-    },
-    [editionId, flashSaved],
-  )
-
-  // Aggiornamento ottimistico: la UI riflette subito il cambiamento (utile
-  // per il trascinamento fluido, §18), e viene corretto se il salvataggio
-  // sul database fallisce.
-  const updateElement = useCallback(
-    async (id: string, patch: Partial<NewElementInput>) => {
-      const previous = elements
-      setElements((prev) => prev.map((el) => (el.id === id ? { ...el, ...patch } : el)))
-      setSaveStatus('saving')
-
-      const { error } = await supabase.from('elements').update(patch).eq('id', id)
-
-      if (error) {
-        setElements(previous)
-        setSaveStatus('error')
-        return false
-      }
-      flashSaved()
+  // Compare updated_at to avoid overwriting changes made by another user.
+  const updateElement = useCallback(async (id: string, patch: Partial<NewElementInput>) => {
+    const row = elements.find(el => el.id === id)
+    if (!editionId || !row || busy.current.has(id)) return false
+    busy.current.add(id)
+    start()
+    try {
+      const { data, error } = await supabase.from('elements').update(patch)
+        .eq('id', id).eq('edition_id', editionId).eq('updated_at', row.updated_at)
+        .select('*').maybeSingle()
+      if (error || !data) { finish(false); return false }
+      setElements(prev => prev.map(el => el.id === id ? data as MapElement : el))
+      finish(true)
       return true
-    },
-    [elements, flashSaved],
-  )
+    } catch { finish(false); return false }
+    finally { busy.current.delete(id) }
+  }, [elements, editionId, start, finish])
 
-  const deleteElement = useCallback(
-    async (id: string) => {
-      const previous = elements
-      setElements((prev) => prev.filter((el) => el.id !== id))
-      setSaveStatus('saving')
-
-      const { error } = await supabase.from('elements').delete().eq('id', id)
-
-      if (error) {
-        setElements(previous)
-        setSaveStatus('error')
-        return false
-      }
-      flashSaved()
+  const deleteElement = useCallback(async (id: string) => {
+    const row = elements.find(el => el.id === id)
+    if (!editionId || !row || busy.current.has(id)) return false
+    busy.current.add(id)
+    start()
+    try {
+      const { data, error } = await supabase.from('elements').delete()
+        .eq('id', id).eq('edition_id', editionId).eq('updated_at', row.updated_at)
+        .select('id').maybeSingle()
+      if (error || !data) { finish(false); return false }
+      setElements(prev => prev.filter(el => el.id !== id))
+      finish(true)
       return true
-    },
-    [elements, flashSaved],
-  )
+    } catch { finish(false); return false }
+    finally { busy.current.delete(id) }
+  }, [elements, editionId, start, finish])
 
-  // Duplica un elemento leggermente spostato, cosi' e' facile aggiungerne
-  // molti simili in sequenza (§46).
-  const duplicateElement = useCallback(
-    async (id: string) => {
-      const source = elements.find((el) => el.id === id)
-      if (!source || !editionId) return null
-      return createElement({
-        category: source.category,
-        type: source.type,
-        name: source.name,
-        notes: source.notes,
-        zone_id: source.zone_id,
-        quantity: source.quantity,
-        x: Math.min(0.98, source.x + 0.02),
-        y: Math.min(0.98, source.y + 0.02),
-      })
-    },
-    [elements, editionId, createElement],
-  )
+  const duplicateElement = useCallback(async (id: string): Promise<MapElement | null> => {
+    const row = elements.find(el => el.id === id)
+    if (!row) return null
+    start()
+    try {
+      const { data, error } = await supabase.rpc('duplicate_element', { p_id: id, p_updated_at: row.updated_at }).single()
+      if (error || !data) { finish(false); return null }
+      const copy = data as MapElement
+      setElements(prev => [...prev, copy])
+      finish(true)
+      return copy
+    } catch { finish(false); return null }
+  }, [elements, start, finish])
 
-  return {
-    elements,
-    loading,
-    loadError,
-    saveStatus,
-    createElement,
-    updateElement,
-    deleteElement,
-    duplicateElement,
-  }
+  return { elements, loading, loadError, saveStatus, stale, refresh: () => setRevision(n => n + 1), createElement, updateElement, deleteElement, duplicateElement }
 }
