@@ -319,3 +319,59 @@
 .gps-dialog a { color: #c4b5fd; text-decoration: underline; }
 .gps-dialog ul { display: grid; gap: .5rem; }
 .gps-calibration-map { width: 100%; background: #f6f5f2; border-radius: .5rem; cursor: crosshair; }
+
+/* Inventory remains readable on narrow screens. */
+.inventory-results { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #c4c4d4; font-size: 14px; }
+.inventory-table-wrap { overflow-x: auto; }
+.map-view-shortcuts { display: flex; flex-wrap: wrap; gap: 5px; }
+.map-toolbar .map-view-shortcuts button[aria-pressed=true] {
+  background: #493373;
+  border-color: #c4b5fd;
+  color: #fff;
+}
+@media (max-width: 600px) {
+  .inventory-table-wrap { padding: 0; border: 0; background: transparent; overflow: visible; }
+  .inventory-table, .inventory-table tbody { display: block; width: 100%; }
+  .inventory-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .inventory-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    margin-bottom: 10px;
+    padding: 14px;
+    border: 1px solid #45475d;
+    border-radius: 12px;
+    background: #242638;
+  }
+  .inventory-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+  .inventory-table td::before {
+    display: block;
+    content: attr(data-label);
+    color: #aeb0c5;
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+  .inventory-table td:first-child { grid-column: 2; grid-row: 1; justify-self: end; }
+  .inventory-table td:first-child::before, .inventory-table td:nth-child(2)::before { display: none; }
+  .inventory-table td:nth-child(2) { grid-column: 1; grid-row: 1; font-weight: 700; font-size: 17px; }
+  .inventory-table input[type=checkbox] { width: 22px; height: 22px; }
+  .inventory-table .quiet-button { min-height: 36px; margin: 3px 0 0; }
+  .map-toolbar .map-view-shortcuts { flex-basis: 100%; }
+  .map-toolbar .map-view-shortcut { min-height: 44px; }
+}

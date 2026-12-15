@@ -53,6 +53,10 @@ export default function InventoryPage() {
   ).sort((a,b) => sort === 'category' ? a.category.localeCompare(b.category) : a.name.localeCompare(b.name)),
   [elements, category, zone, status, assignee, query, sort])
   useEffect(() => { setChecked([]) }, [category, zone, status, assignee, query])
+  const hasFilters = Boolean(query || category || zone || status || assignee)
+  function clearFilters() {
+    setQuery(''); setCategory(''); setZone(''); setStatus(''); setAssignee('')
+  }
   const mayEdit = (el: MapElement) => canEdit && (role !== 'collaborator' || el.assigned_to === session?.user.id)
   const zoneName = (id: string | null) => zones.find(z => z.id === id)?.name ?? 'Senza zona'
   function exportRows() {
@@ -97,20 +101,26 @@ export default function InventoryPage() {
         </select>
       </div>
     </section>
-    {checked.length > 0 && <p role="status">{checked.length} elementi selezionati per l’esportazione. <button className="quiet-button" onClick={() => setChecked([])}>Deseleziona</button></p>}
+    {!loading && !loadError && <div className="inventory-results" role="status">
+      <span>{visible.length} {visible.length === 1 ? 'elemento trovato' : 'elementi trovati'}</span>
+      {hasFilters && <button className="quiet-button" onClick={clearFilters}>Azzera filtri</button>}
+    </div>}
+    {checked.length > 0 && <p role="status">{checked.length} elementi selezionati per l'esportazione. <button className="quiet-button" onClick={() => setChecked([])}>Deseleziona</button></p>}
     {message && <p role="status">{message}</p>}
     {zoneError && <p role="alert">Zone non disponibili.</p>}
     {loading ? <p>Caricamento…</p> : loadError ? <p role="alert">{loadError}</p> :
-      <div className="surface overflow-x-auto"><table className="data-table">
+      <div className="surface inventory-table-wrap"><table className="data-table inventory-table" aria-label="Elementi dell'inventario">
         <thead><tr><th><input type="checkbox" aria-label="Seleziona risultati" checked={visible.length > 0 && visible.every(e => checked.includes(e.id))}
           onChange={e => setChecked(e.target.checked ? visible.map(v => v.id) : [])} /></th>
           <th>Nome</th><th>Categoria</th><th>Zona</th><th>Stato</th><th>Quantità</th><th>Posizione</th></tr></thead>
         <tbody>{visible.map(el => <tr key={el.id}>
-          <td><input type="checkbox" aria-label={'Seleziona ' + el.name} checked={checked.includes(el.id)}
+          <td data-label="Seleziona"><input type="checkbox" aria-label={'Seleziona ' + el.name} checked={checked.includes(el.id)}
             onChange={e => setChecked(prev => e.target.checked ? [...prev,el.id] : prev.filter(id => id !== el.id))} /></td>
-          <td><button className="underline" onClick={() => setSelected(el)}>{el.name}</button></td><td>{el.category}</td><td>{zoneName(el.zone_id)}</td><td>{STATUS_LABELS[el.status] ?? el.status}</td>
-          <td>{el.quantity ?? '—'} {mayEdit(el) && <button className="quiet-button" onClick={() => quantity(el)}>Modifica</button>}</td>
-          <td><Link className="underline" to={'/mappa?elemento=' + el.id}>Mappa</Link></td>
+          <td data-label="Nome"><button className="underline" onClick={() => setSelected(el)}>{el.name}</button></td>
+          <td data-label="Categoria">{CATEGORY_DEFS.find(c => c.value === el.category)?.label ?? el.category}</td>
+          <td data-label="Zona">{zoneName(el.zone_id)}</td><td data-label="Stato">{STATUS_LABELS[el.status] ?? el.status}</td>
+          <td data-label="Quantità">{el.quantity ?? '-'} {mayEdit(el) && <button className="quiet-button" onClick={() => quantity(el)}>Modifica</button>}</td>
+          <td data-label="Posizione"><Link className="underline" to={'/mappa?elemento=' + el.id}>Mappa</Link></td>
         </tr>)}</tbody>
       </table>{!visible.length && <p>Nessun elemento trovato.</p>}</div>}
     {selected && <ElementDetailsPanel key={selected.id} canEdit={mayEdit(elements.find(e => e.id === selected.id) ?? selected)}

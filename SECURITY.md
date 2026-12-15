@@ -86,3 +86,7 @@ La migrazione 0015 aggiunge la geometria dei passacavi senza modificare le coord
 ## Ripristino amministrativo delle password
 
 La migrazione 0016 blocca l'accesso applicativo durante il ripristino e verifica l'istante di creazione della sessione. Le API server generano credenziali casuali temporanee e usano RPC riservate a service_role. Il cambio è obbligatorio per accedere ai dati. Le password non vengono registrate nello storico. Verificare su ambiente isolato prima del rilascio.
+
+## Collaudo di usabilità
+
+Il collaudo nel browser ha utilizzato la sessione amministrativa esistente e l'edizione di prova. Non sono stati modificati ruoli, credenziali, policy o dati della manifestazione. I controlli di autorizzazione per tutti i ruoli richiedono sessioni di prova dedicate. Le modifiche di presentazione non sostituiscono le verifiche RLS.
