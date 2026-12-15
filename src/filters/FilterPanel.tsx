@@ -23,7 +23,7 @@ export function FilterPanel({ zones, filters, onClose }: FilterPanelProps) {
   const allCategoriesActive = activeCategories.size === CATEGORY_DEFS.length
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="filter-panel flex flex-col gap-5">
       {onClose && (
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">Filtri</h2>
