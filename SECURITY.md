@@ -68,3 +68,9 @@ Verificare le opzioni di backup disponibili nel piano Supabase e predisporre un 
 Il workflow StregaControl CI usa un database Supabase locale sul runner Linux effimero. Non richiede chiavi o collegamenti al progetto di produzione. Lo script crea un amministratore sintetico per la migrazione 0005 e lo rimuove prima dei test RLS. Le fixture dei test vengono eseguite in una transazione con rollback. Le migrazioni iniziali includono la cartografia gia presente nel repository.
 
 Il ramo ci/stregacontrol-check e escluso dai deployment automatici Vercel tramite vercel.json. Verificare che non sia configurato come ramo di produzione e che non esistano automazioni esterne che forzino deployment. Il workflow non e ancora stato eseguito. I test SQL coprono solo una parte degli scenari di accettazione.
+
+## Verifica produzione del 15 dicembre 2026
+
+Le migrazioni 0006–0013 sono state applicate dopo prova locale su una copia del backup e riconciliazione della 0005. I conteggi dopo l'intervento erano 2 mappe, 1 edizione, 3 zone, 8 POI e 0 elementi. L'admin esistente è rimasto presente. Le tabelle pubbliche avevano RLS attiva e nessun privilegio diretto per anon. La tabella privata dei membri non era accessibile direttamente ad authenticated.
+
+Il controllo Supabase segnala le RPC SECURITY DEFINER invocabili da authenticated. Sono intenzionalmente protette da controlli del ruolo nel database o restituiscono il ruolo del solo chiamante. La protezione password compromesse risulta disattivata. MFA amministrativa non è imposta. Il collaudo completo Auth, inviti e privilegi tramite sessioni reali resta da svolgere.
