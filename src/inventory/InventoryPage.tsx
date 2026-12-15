@@ -52,6 +52,7 @@ export default function InventoryPage() {
     (el.name + ' ' + el.type).toLowerCase().includes(query.toLowerCase())
   ).sort((a,b) => sort === 'category' ? a.category.localeCompare(b.category) : a.name.localeCompare(b.name)),
   [elements, category, zone, status, assignee, query, sort])
+  useEffect(() => { setChecked([]) }, [category, zone, status, assignee, query])
   const mayEdit = (el: MapElement) => canEdit && (role !== 'collaborator' || el.assigned_to === session?.user.id)
   const zoneName = (id: string | null) => zones.find(z => z.id === id)?.name ?? 'Senza zona'
   function exportRows() {
@@ -96,6 +97,7 @@ export default function InventoryPage() {
         </select>
       </div>
     </section>
+    {checked.length > 0 && <p role="status">{checked.length} elementi selezionati per l’esportazione. <button className="quiet-button" onClick={() => setChecked([])}>Deseleziona</button></p>}
     {message && <p role="status">{message}</p>}
     {zoneError && <p role="alert">Zone non disponibili.</p>}
     {loading ? <p>Caricamento…</p> : loadError ? <p role="alert">{loadError}</p> :
