@@ -29,6 +29,7 @@ export default function App() {
     <Route element={<ProtectedRoute><AppShell><Outlet /></AppShell></ProtectedRoute>}>
       <Route index element={<DashboardPage />} />
       <Route path="/mappa" element={<MapPage />} />
+      <Route path="/sopralluogo" element={<MapPage survey />} />
       <Route path="/inventario" element={<InventoryPage />} />
       <Route path="/edizioni" element={<EditionsPage />} />
       <Route path="/checklist" element={<TasksPage />} />
