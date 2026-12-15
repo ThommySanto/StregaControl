@@ -6,13 +6,17 @@ import { useMemberNames } from '@/auth/useMemberNames'
 import { ACTION_LABELS } from '@/organization/historyLabels'
 
 const roles: MemberRole[] = ['viewer', 'collaborator', 'organizer', 'admin']
+const roleLabels: Record<MemberRole, string> = {
+  viewer: 'Visualizzatore', collaborator: 'Collaboratore', organizer: 'Organizzatore', admin: 'Amministratore',
+}
+
 interface Member { user_id: string; email: string; role: MemberRole; status: 'active' | 'pending' | 'awaiting_activation' }
 interface Audit { actor_id: string; target_id: string; action: string; old_role: string | null; new_role: string | null; created_at: string }
 
 function RoleSelect({ value, onChange }: { value: MemberRole; onChange: (role: MemberRole) => void }) {
-  return <select aria-label="Ruolo" className="rounded border p-2" value={value}
+  return <select aria-label="Ruolo" className="member-control member-role-select" value={value}
     onChange={e => onChange(e.target.value as MemberRole)}>
-    {roles.map(r => <option key={r} value={r}>{r}</option>)}
+    {roles.map(r => <option key={r} value={r}>{roleLabels[r]}</option>)}
   </select>
 }
 
@@ -22,28 +26,32 @@ function MemberRow({ member, nickname, busy, onChange, onReset, self }: {
   onReset: (id: string) => void; self: boolean
 }) {
   const [role, setRole] = useState(member.role)
-  return <li className="flex flex-wrap items-center gap-3 border-b py-3">
+  return <li className="member-row">
     <div className="min-w-0 flex-1">
       <p className="break-all font-medium">{nickname ?? 'Membro senza nickname'}</p>
       <details className="text-sm"><summary>Identità account</summary>{member.email}</details>
       <p className="text-sm">{member.status === 'active' ? 'Attivo' :
         member.status === 'pending' ? 'Invito in attesa' : 'Da attivare'}</p>
     </div>
-    {member.status === 'active' && <RoleSelect value={role} onChange={setRole} />}
+    {member.status === 'active' && <label className="member-role-field">
+      <span>Permessi</span><RoleSelect value={role} onChange={setRole} />
+    </label>}
+    <div className="member-actions">
     {member.status === 'active' && role !== member.role &&
-      <button disabled={busy} className="rounded border px-3 py-2" onClick={() => {
+      <button disabled={busy} className="member-button member-button-primary" onClick={() => {
         if (window.confirm('Confermi la modifica dei permessi?')) onChange(member.user_id, role)
       }}>Salva ruolo</button>}
-    {member.status === 'active' && !self && <button disabled={busy} className="quiet-button" onClick={() => {
+    {member.status === 'active' && !self && <button disabled={busy} className="member-button" onClick={() => {
       if (window.confirm('Ripristinare la password? Le sessioni esistenti perderanno accesso a StregaControl.')) onReset(member.user_id)
     }}>Ripristina password</button>}
     {member.status === 'awaiting_activation' &&
-      <button disabled={busy} className="rounded border px-3 py-2" onClick={() => {
+      <button disabled={busy} className="member-button member-button-primary" onClick={() => {
         if (window.confirm('Confermi l’attivazione dell’accesso?')) onChange(member.user_id, member.role)
       }}>Attiva</button>}
-    <button disabled={busy} className="rounded border border-red-500 px-3 py-2" onClick={() => {
+    <button disabled={busy} className="member-button member-button-danger" onClick={() => {
       if (window.confirm('Confermi la revoca dell’accesso o dell’invito?')) onChange(member.user_id, null)
     }}>Revoca</button>
+    </div>
   </li>
 }
 
@@ -126,24 +134,30 @@ export default function MembersPage() {
   if (role !== 'admin') return <main className="p-6">Accesso non autorizzato.</main>
   const visible = members.filter(m => (m.email.toLowerCase().includes(query.toLowerCase()) ||
     (names[m.user_id] ?? '').toLowerCase().includes(query.toLowerCase())) && (filter === 'all' || m.role === filter))
-  return <main className="page-content">
+  return <main className="page-content members-page">
     <Link to="/" className="underline">Dashboard</Link>
     <h1 className="text-2xl font-semibold">Utenti e permessi</h1>
     <form onSubmit={add} className="surface form-stack">
-      <select aria-label="Tipo di operazione" value={mode} onChange={e => setMode(e.target.value as 'existing' | 'invite')} className="rounded border p-2">
+      <select aria-label="Tipo di operazione" value={mode} onChange={e => setMode(e.target.value as 'existing' | 'invite')} className="member-control">
         <option value="existing">Aggiungi account esistente</option><option value="invite">Invita via email</option>
       </select>
       <input type="email" required maxLength={254} aria-label="Email membro" placeholder="Email"
-        value={email} onChange={e => setEmail(e.target.value)} className="min-w-0 flex-1 rounded border p-2" />
+        value={email} onChange={e => setEmail(e.target.value)} className="member-control" />
       <RoleSelect value={newRole} onChange={setNewRole} />
-      <button disabled={busy} className="rounded bg-violet-700 px-4 py-2 text-white">Conferma</button>
+      <button disabled={busy} className="member-button member-button-primary">Conferma</button>
     </form>
     {message && <p role="status">{message}</p>}
-    <div className="flex flex-wrap gap-2">
-      <input aria-label="Cerca membri" placeholder="Cerca nickname o email" value={query} onChange={e => setQuery(e.target.value)} className="rounded border p-2" />
-      <select aria-label="Filtra per ruolo" value={filter} onChange={e => setFilter(e.target.value)} className="rounded border p-2">
-        <option value="all">Tutti i ruoli</option>{roles.map(r => <option key={r}>{r}</option>)}
-      </select>
+    <div className="member-search-tools">
+      <label>
+        <span>Cerca utente</span>
+        <input placeholder="Nickname o email" value={query} onChange={e => setQuery(e.target.value)} className="member-control" />
+      </label>
+      <label>
+        <span>Filtra per ruolo</span>
+        <select value={filter} onChange={e => setFilter(e.target.value)} className="member-control">
+          <option value="all">Tutti i ruoli</option>{roles.map(r => <option key={r} value={r}>{roleLabels[r]}</option>)}
+        </select>
+      </label>
     </div>
     {loading ? <p>Caricamento…</p> : visible.length === 0 ? <p>Nessun membro trovato.</p> :
       <ul>{visible.map(m => <MemberRow key={m.user_id + ':' + m.role} member={m} nickname={names[m.user_id]}
