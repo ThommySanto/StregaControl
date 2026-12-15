@@ -60,11 +60,11 @@ export default function EditionsPage() {
     if (!edition || !compare) return
     setComparison('Caricamento…')
     const results = await Promise.all([edition.id, compare].map(id =>
-      supabase.from('elements').select('id,category').eq('edition_id', id)))
+      supabase.from('elements').select('id,category,quantity').eq('edition_id', id)))
     if (results.some(r => r.error)) { setComparison('Confronto non disponibile.'); return }
     setComparison(CATEGORY_DEFS.map(c => {
-      const a = results[0].data?.filter(x => x.category === c.value).length ?? 0
-      const b = results[1].data?.filter(x => x.category === c.value).length ?? 0
+      const a = results[0].data?.filter(x => x.category === c.value).reduce((sum, x) => sum + (x.quantity ?? 1), 0) ?? 0
+      const b = results[1].data?.filter(x => x.category === c.value).reduce((sum, x) => sum + (x.quantity ?? 1), 0) ?? 0
       return c.label + ': ' + a + ' / ' + b
     }).join(' · '))
   }
@@ -91,7 +91,7 @@ export default function EditionsPage() {
       <label>Copia da<select value={source} onChange={e => setSource(e.target.value)}>
         <option value="">Nuova edizione vuota</option>{editions.filter(e => e.base_map_id === POLVERIGI_MAP_ID).map(e => <option key={e.id} value={e.id}>{e.name} {e.year}</option>)}
       </select></label>
-      {!source ? <p className="muted">Base cartografica Polverigi con confini.</p> : <fieldset><legend>Categorie da copiare</legend>{CATEGORY_DEFS.map(c =>
+      {!source ? <p className="muted">Base cartografica Polverigi con confini.</p> : <fieldset><legend>Categorie da copiare</legend><p className="muted">Posizioni e quantità vengono copiate. Stato e responsabile ripartono dai valori predefiniti per la nuova edizione.</p>{CATEGORY_DEFS.map(c =>
         <label key={c.value} className="inline-check"><input type="checkbox" checked={categories.includes(c.value)}
           onChange={e => setCategories(prev => e.target.checked ? [...prev, c.value] : prev.filter(x => x !== c.value))} />{c.label}</label>)}</fieldset>}
       <button disabled={busy} className="primary-link">Crea edizione</button>
