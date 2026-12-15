@@ -83,6 +83,7 @@ export default function MapPage() {
   return (
     <MapView
       key={edition.id}
+      baseMapId={edition.base_map_id}
       poi={poi}
       svgData={svgData}
       zones={zones}

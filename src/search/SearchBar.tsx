@@ -5,17 +5,12 @@ interface SearchBarProps {
 
 export function SearchBar({ query, onChange }: SearchBarProps) {
   return (
-    <div className="relative">
-      <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400">
-        🔍
-      </span>
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Cerca elemento, tipo o zona…"
-        className="w-full rounded-full border border-gray-300 bg-white py-1.5 pl-8 pr-3 text-sm focus:border-gray-400 focus:outline-none"
-      />
+    <div className="map-search">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" />
+      </svg>
+      <input type="search" value={query} onChange={e => onChange(e.target.value)}
+        aria-label="Cerca elemento, tipo o zona" placeholder="Cerca sulla mappa" />
     </div>
   )
 }
