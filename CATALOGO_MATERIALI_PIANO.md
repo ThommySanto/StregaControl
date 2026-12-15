@@ -55,8 +55,10 @@ Documento di riferimento per il prossimo ciclo di sviluppo. Le decisioni concord
 - [x] Implementare i passacavi come segmenti con modifica della posizione.
 - [ ] Confermare il trattamento delle postazioni di allestimento e dei conteggi associati.
 - [x] Aggiornare inventario, ricerca, filtri, storico ed esportazioni.
-- [ ] Testare coordinate, quantità, permessi, concorrenza e migrazioni su dati sintetici.
-- [ ] Testare navigazione, leggibilità e selezione a più risoluzioni, poi su iPhone reale.
+- [x] Verificare migrazioni, permessi e operazioni sulle quantità su dati sintetici in CI.
+- [ ] Completare il test di concorrenza con due sessioni simultanee.
+- [x] Verificare la navigazione a più risoluzioni in browser automatizzato.
+- [ ] Verificare leggibilità e selezione dei marker su iPhone reale.
 - [ ] Verificare backup, documentare i risultati e ottenere autorizzazione prima del rilascio.
 
 ## Criteri di accettazione

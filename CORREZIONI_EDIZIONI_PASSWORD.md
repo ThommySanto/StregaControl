@@ -14,7 +14,7 @@ La migrazione 0016 blocca l'accesso applicativo delle sessioni precedenti e dell
 
 - [x] Implementazione locale della gestione degli errori di creazione.
 - [x] Implementazione del ripristino tramite API server e controlli nel database.
-- [ ] Verifica automatica di migrazioni, permessi e navigazione su ambiente isolato.
+- [x] Verifica automatica di migrazioni, permessi e navigazione su ambiente isolato tramite GitHub Actions.
 - [ ] Collaudo Auth con account sintetici e verifica del recapito privato.
 - [ ] Backup aggiornato e autorizzazione esplicita prima del rilascio.
 
