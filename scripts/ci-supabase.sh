@@ -17,7 +17,22 @@ trap cleanup EXIT
 supabase init
 # The CLI output can contain local credentials. Keep it out of CI logs.
 if ! supabase start >"$work/start.log" 2>&1; then
-  echo "Local Supabase failed to start. Check runner Docker availability." >&2
+  echo "Local Supabase failed to start. Sanitized diagnostics:" >&2
+  python3 - "$work/start.log" <<'PYLOG'
+import re
+import sys
+from pathlib import Path
+for line in Path(sys.argv[1]).read_text(errors="replace").splitlines():
+    if not re.search(r"error|failed|unhealthy|timeout|denied|refused|not running", line, re.I):
+        continue
+    line = re.sub(r"[a-zA-Z][a-zA-Z0-9+.-]*://\S+", "[URL redacted]", line)
+    line = re.sub(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|sb_(?:secret|publishable)_[A-Za-z0-9_-]+", "[key redacted]", line)
+    if re.search(r"password|secret|token|apikey|api.key|authorization", line, re.I):
+        print("[sensitive diagnostic line redacted]")
+    else:
+        print(line[:500])
+PYLOG
+  docker ps -a --format '{{.Names}} {{.Status}}' || true
   exit 1
 fi
 
