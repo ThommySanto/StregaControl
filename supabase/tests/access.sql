@@ -102,4 +102,59 @@ do $$ begin
   end;
 end $$;
 reset role;
+-- Edition creation and duplicate-year handling on the current map.
+set local role authenticated;
+select set_config('request.jwt.claim.sub',(select organizer::text from fixture),true);
+select pg_temp.assert_true(public.create_edition('Edizione test',9877,(select map from fixture)) is not null,
+  'organizer creates edition');
+do $$ begin
+  begin
+    perform public.create_edition('Duplicata',9877,(select map from fixture));
+    raise exception 'Duplicate year should be rejected';
+  exception when unique_violation then null; end;
+end $$;
+select set_config('request.jwt.claim.sub',(select viewer::text from fixture),true);
+select pg_temp.expect_denied('select public.create_edition(''Bloccata'',9878,(select map from fixture))');
+select pg_temp.expect_denied('select public.password_reset_begin((select admin from fixture),(select viewer from fixture))');
+reset role;
+
+-- A reset blocks existing sessions and requires a newly created session.
+create temporary table reset_fixture (old_session uuid, fresh_session uuid, final_session uuid, generation uuid);
+insert into reset_fixture values (gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),null);
+grant select on reset_fixture to authenticated;
+insert into auth.sessions(id,user_id,created_at,updated_at)
+  select old_session,viewer,clock_timestamp()-interval '1 minute',clock_timestamp()-interval '1 minute'
+  from reset_fixture cross join fixture;
+update reset_fixture set generation=public.password_reset_begin((select admin from fixture),(select viewer from fixture));
+select pg_temp.assert_true(public.password_reset_ready((select viewer from fixture),(select generation from reset_fixture)),
+  'reset ready');
+set local role authenticated;
+select set_config('request.jwt.claim.sub',(select viewer::text from fixture),true);
+select set_config('request.jwt.claims',json_build_object('sub',(select viewer::text from fixture),
+  'session_id',(select old_session::text from reset_fixture))::text,true);
+select pg_temp.assert_true(public.password_reset_status()='blocked','old session blocked');
+select pg_temp.assert_true(public.current_member_role() is null,'old session has no role');
+reset role;
+insert into auth.sessions(id,user_id,created_at,updated_at)
+  select fresh_session,viewer,clock_timestamp()+interval '1 second',clock_timestamp()
+  from reset_fixture cross join fixture;
+set local role authenticated;
+select set_config('request.jwt.claims',json_build_object('sub',(select viewer::text from fixture),
+  'session_id',(select fresh_session::text from reset_fixture))::text,true);
+select pg_temp.assert_true(public.password_reset_status()='change','fresh session must change password');
+select pg_temp.assert_true((select count(*)=0 from public.elements),'temporary password has no data access');
+reset role;
+select pg_temp.assert_true(public.password_reset_claim((select viewer from fixture),(select fresh_session from reset_fixture))
+  =(select generation from reset_fixture),'claim reset');
+select pg_temp.assert_true(public.password_reset_finish((select viewer from fixture),(select generation from reset_fixture)),
+  'finish reset');
+insert into auth.sessions(id,user_id,created_at,updated_at)
+  select final_session,viewer,clock_timestamp()+interval '2 seconds',clock_timestamp()
+  from reset_fixture cross join fixture;
+set local role authenticated;
+select set_config('request.jwt.claims',json_build_object('sub',(select viewer::text from fixture),
+  'session_id',(select final_session::text from reset_fixture))::text,true);
+select pg_temp.assert_true(public.password_reset_status()='normal','new session after reset');
+select pg_temp.assert_true(public.current_member_role()='viewer','role restored after reset');
+reset role;
 rollback;

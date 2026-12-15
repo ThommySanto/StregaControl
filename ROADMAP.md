@@ -86,3 +86,7 @@ Le note precedenti sono storiche. Il ripristino Auth completo e il collaudo degl
 ## Catalogo materiali
 
 Piano e checklist in [Catalogo materiali](CATALOGO_MATERIALI_PIANO.md). Implementazione in collaudo su ramo isolato. Migrazione 0015 da verificare prima del rilascio.
+
+## Edizioni e password
+
+[Correzioni edizioni e password](CORREZIONI_EDIZIONI_PASSWORD.md) raccoglie la procedura e lo stato del collaudo.

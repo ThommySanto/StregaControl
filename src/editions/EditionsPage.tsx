@@ -32,14 +32,27 @@ export default function EditionsPage() {
   }
 
   async function create(e: FormEvent) {
-    e.preventDefault(); setBusy(true); setMessage('')
+    e.preventDefault(); setMessage('')
+    const parsedYear = Number(year)
+    if (!name.trim() || !Number.isInteger(parsedYear) || parsedYear < 1900 || parsedYear > 9999) {
+      setMessage('Inserisci un nome e un anno valido.'); return
+    }
+    if ([...editions, ...archivedEditions].some(item => item.year === parsedYear)) {
+      setMessage('Esiste già un’edizione per questo anno, anche se archiviata. Selezionala o ripristinala.'); return
+    }
+    setBusy(true)
     try {
-      const { error } = await supabase.rpc('create_edition', {
-        p_name: name.trim(), p_year: Number(year), p_base_map: source ? null : POLVERIGI_MAP_ID,
+      const { data: id, error } = await supabase.rpc('create_edition', {
+        p_name: name.trim(), p_year: parsedYear, p_base_map: source ? null : POLVERIGI_MAP_ID,
         p_source: source || null, p_categories: source ? categories : [],
       })
-      if (error) { setMessage('Creazione non riuscita. Verifica anno, base e permessi.'); return }
-      setName(''); setYear(''); setSource(''); refresh(); setMessage('Edizione creata.')
+      if (error || !id) {
+        setMessage(error?.code === '23505' ? 'Esiste già un’edizione per questo anno.' :
+          error?.code === '42501' ? 'Non hai il permesso di creare edizioni.' :
+          error?.code === '23503' ? 'La base cartografica richiesta non è disponibile. Contatta un amministratore.' :
+          'Creazione non riuscita. Riprova o contatta un amministratore.'); return
+      }
+      setName(''); setYear(''); setSource(''); selectEdition(id as string); refresh(); setMessage('Edizione creata e selezionata.')
     } catch { setMessage('Connessione non disponibile.') }
     finally { setBusy(false) }
   }
@@ -82,6 +95,7 @@ export default function EditionsPage() {
         <label key={c.value} className="inline-check"><input type="checkbox" checked={categories.includes(c.value)}
           onChange={e => setCategories(prev => e.target.checked ? [...prev, c.value] : prev.filter(x => x !== c.value))} />{c.label}</label>)}</fieldset>}
       <button disabled={busy} className="primary-link">Crea edizione</button>
+      {message && <p role="status">{message}</p>}
     </form>}
     {edition && <section className="surface form-stack"><h2 className="section-title">Confronta quantità per categoria</h2>
       <select aria-label="Edizione da confrontare" value={compare} onChange={e => { setCompare(e.target.value); setComparison(null) }}>
@@ -90,6 +104,6 @@ export default function EditionsPage() {
       {comparison && <p role="status">{comparison}</p>}
     </section>}
     <BaselinePanel />
-    {message && <p role="status">{message}</p>}
+    {!canManage && message && <p role="status">{message}</p>}
   </main>
 }

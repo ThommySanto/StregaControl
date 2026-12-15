@@ -3,11 +3,17 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 
 export default function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { session, loading, role, roleLoading, roleError, signOut } = useAuth()
+  const { session, loading, role, roleLoading, roleError, signOut, passwordGate } = useAuth()
   if (loading || (session && roleLoading)) {
     return <div role="status" className="p-6 text-center">Verifica dell’accesso in corso.</div>
   }
   if (!session) return <Navigate to="/login" replace />
+  if (!roleError && passwordGate === 'change') return <Navigate to="/cambio-password" replace />
+  if (!roleError && passwordGate === 'blocked') return <main className="page-content">
+    <h1>Sessione non più valida</h1>
+    <p>Accedi nuovamente con la password temporanea o contatta un amministratore.</p>
+    <button className="primary-link" onClick={signOut}>Esci</button>
+  </main>
   if (roleError || !role) {
     return (
       <main className="mx-auto max-w-md p-6">

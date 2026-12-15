@@ -4,7 +4,8 @@
       "ci/stregacontrol-check": false,
       "ci/stregacontrol-zones": false,
       "ci/stregacontrol-workspace": false,
-      "ci/stregacontrol-catalog": false
+      "ci/stregacontrol-catalog": false,
+      "ci/stregacontrol-account": false
     }
   },
   "headers": [
@@ -81,6 +82,10 @@
     },
     {
       "source": "/impostazioni",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/cambio-password",
       "destination": "/index.html"
     }
   ]

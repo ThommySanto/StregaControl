@@ -13,6 +13,7 @@ import GuestRoute from '@/auth/GuestRoute'
 import MembersPage from '@/admin/MembersPage'
 import LoginPage from '@/auth/LoginPage'
 import ResetPasswordPage from '@/auth/ResetPasswordPage'
+import RequiredPasswordPage from '@/auth/RequiredPasswordPage'
 import DashboardPage from '@/editions/DashboardPage'
 import MapPage from '@/map/MapPage'
 import AppShell from '@/layout/AppShell'
@@ -23,6 +24,7 @@ export default function App() {
   if (!isSupabaseConfigured) return <ConfigErrorScreen />
   return <AuthProvider><BrowserRouter><Routes>
     <Route path="/reset-password" element={<ResetPasswordPage />} />
+    <Route path="/cambio-password" element={<RequiredPasswordPage />} />
     <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
     <Route element={<ProtectedRoute><AppShell><Outlet /></AppShell></ProtectedRoute>}>
       <Route index element={<DashboardPage />} />

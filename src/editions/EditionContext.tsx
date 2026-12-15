@@ -39,7 +39,7 @@ export function EditionProvider({ children }: { children: ReactNode }) {
   const edition = active.find(e => e.id === selected) ?? active[0] ?? null
   return <EditionContext.Provider value={{
     edition, editions: active, archivedEditions: archived, loading, error,
-    selectEdition: id => { if (active.some(e => e.id === id)) setSelected(id) },
+    selectEdition: id => { setSelected(id) },
     refresh: () => setRevision(n => n + 1),
   }}>{children}</EditionContext.Provider>
 }

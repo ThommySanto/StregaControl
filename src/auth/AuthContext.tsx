@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase, isSupabaseConfigured } from '@/db/supabaseClient'
 
 export type MemberRole = 'admin' | 'organizer' | 'collaborator' | 'viewer'
+type PasswordGate = 'normal' | 'change' | 'blocked'
 const roles: readonly string[] = ['admin', 'organizer', 'collaborator', 'viewer']
 
 interface AuthContextValue {
@@ -11,6 +12,7 @@ interface AuthContextValue {
   role: MemberRole | null
   roleLoading: boolean
   roleError: boolean
+  passwordGate: PasswordGate
   signIn: (email: string, password: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
   requestPasswordReset: (email: string) => Promise<boolean>
@@ -23,7 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [membership, setMembership] = useState<{
-    userId: string; role: MemberRole | null; error: boolean
+    userId: string; role: MemberRole | null; error: boolean; gate: PasswordGate
   } | null>(null)
   const userId = session?.user.id
 
@@ -41,6 +43,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     async function checkRole() {
       try {
+        const gate = await supabase.rpc('password_reset_status')
+        if (gate.error || !['normal', 'change', 'blocked'].includes(String(gate.data))) {
+          if (!cancelled) setMembership({ userId: userId!, role: null, error: true, gate: 'blocked' })
+          return
+        }
+        if (gate.data !== 'normal') {
+          if (!cancelled) setMembership({ userId: userId!, role: null, error: false, gate: gate.data as PasswordGate })
+          return
+        }
         let { data, error } = await supabase.rpc('current_member_role')
         if (!error && !data) {
           const activation = await supabase.rpc('activate_my_invite')
@@ -52,11 +63,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         if (cancelled) return
         setMembership({
-          userId: userId!, error: Boolean(error),
+          userId: userId!, error: Boolean(error), gate: 'normal',
           role: typeof data === 'string' && roles.includes(data) ? data as MemberRole : null,
         })
       } catch {
-        if (!cancelled) setMembership({ userId: userId!, role: null, error: true })
+        if (!cancelled) setMembership({ userId: userId!, role: null, error: true, gate: 'blocked' })
       }
     }
     void checkRole()
@@ -101,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={{
     session, loading, role: current?.role ?? null,
     roleLoading: Boolean(userId && !current), roleError: current?.error ?? false,
+    passwordGate: current?.gate ?? 'blocked',
     signIn, signOut, requestPasswordReset, updatePassword,
   }}>{children}</AuthContext.Provider>
 }

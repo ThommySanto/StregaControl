@@ -16,9 +16,10 @@ function RoleSelect({ value, onChange }: { value: MemberRole; onChange: (role: M
   </select>
 }
 
-function MemberRow({ member, nickname, busy, onChange }: {
+function MemberRow({ member, nickname, busy, onChange, onReset, self }: {
   nickname?: string
   member: Member; busy: boolean; onChange: (id: string, role: MemberRole | null) => void
+  onReset: (id: string) => void; self: boolean
 }) {
   const [role, setRole] = useState(member.role)
   return <li className="flex flex-wrap items-center gap-3 border-b py-3">
@@ -33,6 +34,9 @@ function MemberRow({ member, nickname, busy, onChange }: {
       <button disabled={busy} className="rounded border px-3 py-2" onClick={() => {
         if (window.confirm('Confermi la modifica dei permessi?')) onChange(member.user_id, role)
       }}>Salva ruolo</button>}
+    {member.status === 'active' && !self && <button disabled={busy} className="quiet-button" onClick={() => {
+      if (window.confirm('Ripristinare la password? Le sessioni esistenti perderanno accesso a StregaControl.')) onReset(member.user_id)
+    }}>Ripristina password</button>}
     {member.status === 'awaiting_activation' &&
       <button disabled={busy} className="rounded border px-3 py-2" onClick={() => {
         if (window.confirm('Confermi l’attivazione dell’accesso?')) onChange(member.user_id, member.role)
@@ -56,6 +60,24 @@ export default function MembersPage() {
   const [mode, setMode] = useState<'existing' | 'invite'>('existing')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
+  const [temporary, setTemporary] = useState<{ password: string; member: string } | null>(null)
+
+  async function resetPassword(id: string) {
+    if (!session) return
+    setBusy(true); setMessage(''); setTemporary(null)
+    try {
+      const response = await fetch('/api/password-reset', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+        body: JSON.stringify({ action: 'request', target: id }),
+      })
+      const result = await response.json()
+      if (!response.ok || typeof result.temporary !== 'string') {
+        setMessage(result.error || 'Ripristino non riuscito.'); return
+      }
+      setTemporary({ password: result.temporary, member: names[id] ?? 'Membro selezionato' })
+    } catch { setMessage('Ripristino non riuscito. Verifica prima di riprovare.') }
+    finally { setBusy(false) }
+  }
 
   const load = useCallback(async () => {
     const [list, log] = await Promise.all([
@@ -124,7 +146,14 @@ export default function MembersPage() {
       </select>
     </div>
     {loading ? <p>Caricamento…</p> : visible.length === 0 ? <p>Nessun membro trovato.</p> :
-      <ul>{visible.map(m => <MemberRow key={m.user_id + ':' + m.role} member={m} nickname={names[m.user_id]} busy={busy} onChange={change} />)}</ul>}
+      <ul>{visible.map(m => <MemberRow key={m.user_id + ':' + m.role} member={m} nickname={names[m.user_id]}
+        busy={busy} onChange={change} onReset={resetPassword} self={m.user_id === session?.user.id} />)}</ul>}
+    {temporary && <section className="surface form-stack" role="status">
+      <h2 className="section-title">Password temporanea per {temporary.member}</h2>
+      <p>Comunicala al destinatario tramite un canale privato. È valida per 24 ore e sarà richiesta una nuova password al primo accesso.</p>
+      <output className="break-all font-mono">{temporary.password}</output>
+      <button className="quiet-button" onClick={() => setTemporary(null)}>Ho comunicato la password</button>
+    </section>}
     <h2 className="text-lg font-semibold">Storico amministrativo</h2>
     <ul className="space-y-2 text-sm">{history.map((h, i) => <li key={i} className="rounded border p-2">
       {new Date(h.created_at).toLocaleString('it-IT')} · {ACTION_LABELS[h.action] ?? 'Operazione'} · {h.old_role ?? '-'} → {h.new_role ?? '-'}

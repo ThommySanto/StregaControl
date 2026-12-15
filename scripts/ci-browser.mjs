@@ -14,7 +14,7 @@ const tables = {
   zones: [{ id: 'zone', edition_id: edition, name: 'Roccolo', center_x: .8, center_y: .3, zoom_level: 3 }],
   elements: [], poi: [], tasks: [], change_log: [], notifications: [], edition_baselines: [], element_comments: [],
 }
-const rpc = { current_member_role: 'admin', my_nickname: null, member_display_names: [],
+const rpc = { password_reset_status: 'normal', current_member_role: 'admin', my_nickname: null, member_display_names: [],
   admin_list_members: [], admin_member_history: [], organizational_members: [] }
 const api = createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')

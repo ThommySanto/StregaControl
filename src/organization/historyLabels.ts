@@ -6,6 +6,7 @@ export const ACTION_LABELS: Record<string, string> = {
   create: 'Creazione', update: 'Modifica', move: 'Spostamento', delete: 'Eliminazione',
   duplicate: 'Duplicazione', invite: 'Invito', activate_invite: 'Attivazione invito',
   set_role: 'Modifica permessi', revoke: 'Revoca',
+  password_reset_requested: 'Ripristino password richiesto', password_reset_completed: 'Password ripristinata',
 }
 export const RESOURCE_LABELS: Record<string, string> = {
   elements: 'Elemento', poi: 'Punto di interesse', zones: 'Zona', editions: 'Edizione',

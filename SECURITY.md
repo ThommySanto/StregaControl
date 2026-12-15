@@ -82,3 +82,7 @@ La migrazione 0014 conserva le basi e le edizioni esistenti. I nickname sono ges
 ## Catalogo materiali e operazioni sulle quantità
 
 La migrazione 0015 aggiunge la geometria dei passacavi senza modificare le coordinate esistenti. Le RPC di divisione e unione operano con i privilegi del chiamante e rispettano RLS. I record vengono bloccati durante l'operazione e il timestamp atteso protegge dai conflitti. L'unione richiede metadati compatibili e rifiuta l'eliminazione di gruppi con commenti. I test su database isolato e una verifica del backup sono necessari prima del rilascio.
+
+## Ripristino amministrativo delle password
+
+La migrazione 0016 blocca l'accesso applicativo durante il ripristino e verifica l'istante di creazione della sessione. Le API server generano credenziali casuali temporanee e usano RPC riservate a service_role. Il cambio è obbligatorio per accedere ai dati. Le password non vengono registrate nello storico. Verificare su ambiente isolato prima del rilascio.
